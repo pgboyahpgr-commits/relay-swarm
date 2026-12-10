@@ -37,6 +37,8 @@ All keyless public feeds, relayed through a Go function with a fixed allow-list,
 
 If a feed fails, the interface states the failure. It never fills the gap with a guess.
 
+GDACS is a slow inter-agency aggregate (7–20 s cold). The console paints the three fast feeds first, marks GDACS "loading…" then "delayed", and upgrades itself when the alerts land. The proxy gives GDACS a 20-second budget and caches it for 15 minutes with `stale-if-error`, so a flaky upstream serves the last good copy instead of an empty panel.
+
 ## What is simulated
 
 The incident (flood escalation, bridge outage), request sites, headcounts, inventory, the 22-vehicle fleet, drivers, fuel, delivery status, and the stock figures fed to the allocation engine. Fleet and request data come from a fixed seed, so the exercise reproduces exactly.
