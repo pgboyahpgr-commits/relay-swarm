@@ -4,7 +4,7 @@
   "trailingSlash": false,
   "functions": {
     "api/dispatch.go": { "maxDuration": 10 },
-    "api/live/index.go": { "maxDuration": 10 }
+    "api/live/index.go": { "maxDuration": 30 }
   },
   "headers": [
     {

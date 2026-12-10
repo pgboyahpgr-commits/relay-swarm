@@ -178,10 +178,11 @@ function renderSources() {
     const key = Object.keys(h.detail).find((k) => src.name.toLowerCase().includes(k) || src.note.toLowerCase().includes(k));
     const entry = key ? h.detail[key] : null;
     const ok = entry ? entry.ok : null;
+    const state = ok === false ? 'down' : ok === true ? 'live' : entry ? 'checking' : 'idle';
     return `<div class="feed-item">
       <i class="feed-dot ${ok === false ? 'red' : ok ? '' : 'blue'}">${ok === false ? '×' : ok ? '✓' : '·'}</i>
-      <div><p><b>${src.name}</b></p><small>${src.note}${entry ? ` · ${entry.source}` : ''}</small></div>
-      <span style="margin-left:auto">${pill(ok === false ? 'down' : ok ? 'live' : 'idle', ok === false ? 'bad' : ok ? 'ok' : 'mute')}</span>
+      <div><p><b>${src.name}</b></p><small>${src.note}${entry && entry.source !== 'requesting' ? ` · ${entry.source}` : ''}</small></div>
+      <span style="margin-left:auto">${pill(state, ok === false ? 'bad' : ok ? 'ok' : entry ? 'info' : 'mute')}</span>
     </div>`;
   }).join('');
 }

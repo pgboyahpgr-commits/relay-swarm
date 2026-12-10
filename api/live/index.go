@@ -46,7 +46,7 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 7*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), timeoutFor(feed))
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
@@ -54,10 +54,10 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadGateway, "could not create upstream request")
 		return
 	}
-	req.Header.Set("User-Agent", "Relay-Response-Hackathon/2.0 (public-data-prototype)")
+		req.Header.Set("User-Agent", "Relay-Response-Hackathon/2.0 (public-data-prototype)")
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := (&http.Client{Timeout: 7 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: timeoutFor(feed)}).Do(req)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, "upstream feed unavailable")
 		return
@@ -71,7 +71,10 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if ttl > 0 {
-		w.Header().Set("Cache-Control", fmt.Sprintf("public, s-maxage=%d, stale-while-revalidate=%d", ttl, ttl*2))
+		// stale-if-error keeps the last good copy in front of a flaky upstream
+		// instead of showing the operator an empty panel.
+		w.Header().Set("Cache-Control", fmt.Sprintf(
+			"public, s-maxage=%d, stale-while-revalidate=%d, stale-if-error=%d", ttl, ttl*2, ttl*4))
 	} else {
 		w.Header().Set("Cache-Control", "no-store")
 	}
@@ -92,6 +95,16 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, _ = w.Write(buf)
+}
+
+// timeoutFor gives the slowest upstream the room it needs. GDACS is a large
+// inter-agency aggregation and regularly takes 7-15 seconds; every other feed
+// answers well inside the default budget.
+func timeoutFor(feed string) time.Duration {
+	if feed == "gdacs" {
+		return 20 * time.Second
+	}
+	return 7 * time.Second
 }
 
 // coords reads optional lat/lon query parameters, bounded to a real position on
@@ -154,7 +167,7 @@ func buildTarget(feed string, lat, lon float64, q url.Values) (string, int, erro
 		now := time.Now().UTC()
 		return fmt.Sprintf(
 			"https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromDate=%s&toDate=%s&alertlevel=Orange;Red&eventlist=FL,TC,EQ,WF&limit=40",
-			now.AddDate(0, 0, -45).Format("2006-01-02"), now.Format("2006-01-02")), 300, nil
+			now.AddDate(0, 0, -45).Format("2006-01-02"), now.Format("2006-01-02")), 900, nil
 
 	case "route":
 		from, to, err := routePoints(q)

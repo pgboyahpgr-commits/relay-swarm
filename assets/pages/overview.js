@@ -85,7 +85,10 @@ async function loadLive({ quiet = false } = {}) {
     watchStatus.className = 'pill mute';
   }
 
-  const [w, r, q, a] = await Promise.allSettled([weather(CENTRE), river(RIVER_POINT), quakes(), alerts()]);
+  // GDACS is an inter-agency aggregate and can take 15 s cold. Start it now,
+  // paint the three fast feeds immediately, then fold alerts in when they land.
+  const alertsPromise = alerts();
+  const [w, r, q] = await Promise.allSettled([weather(CENTRE), river(RIVER_POINT), quakes()]);
 
   const bits = [];
 
@@ -107,6 +110,43 @@ async function loadLive({ quiet = false } = {}) {
     bits.push('river feed unavailable');
   }
 
+  if (q.status === 'fulfilled') {
+    const near = q.value.list.filter((x) => {
+      const dx = (x.ll[0] - CENTRE[0]) ** 2 + (x.ll[1] - CENTRE[1]) ** 2;
+      return Math.sqrt(dx) < 5.4;
+    });
+    map?.drawQuakes(q.value.list.filter((x) => x.mag >= 2.5));
+    const biggest = near.reduce((m, x) => (x.mag > (m?.mag ?? 0) ? x : m), null);
+    if (biggest) bits.push(`USGS M${biggest.mag.toFixed(1)} within ~600 km in the past 24 h`);
+    else bits.push('no M2.5+ earthquakes within ~600 km in 24 h');
+  } else {
+    bits.push('USGS feed unavailable');
+  }
+
+  // First paint: three feeds in, GDACS still outstanding.
+  const paint = () => {
+    watchText.textContent = bits.join(' · ');
+    const fast = [w, r, q].filter((x) => x.status === 'fulfilled').length;
+    const done = fast + (alertsReady && a.status === 'fulfilled' ? 1 : 0);
+    watchStatus.textContent = !alertsReady ? `${fast}/4 LIVE` : done === 4 ? 'ALL LIVE' : done ? `${done}/4 LIVE` : 'OFFLINE';
+    watchStatus.className = 'pill ' + (!alertsReady ? 'warn' : done === 4 ? 'ok' : done ? 'warn' : 'bad');
+    $('#watchSrc').textContent = alertsReady
+      ? 'GDACS · USGS · OPEN-METEO'
+      : `USGS · OPEN-METEO · GDACS ${slow ? 'delayed' : 'loading…'}`;
+    setFeedState(done, 4);
+    watchStatus.title = !alertsReady
+      ? 'GDACS alerts are still outstanding; the rest of this strip is live'
+      : '';
+  };
+  let alertsReady = false;
+  let slow = false;
+  let a = { status: 'rejected' };
+  paint();
+  const slowTimer = setTimeout(() => { slow = true; paint(); }, 6000);
+
+  [a] = await Promise.allSettled([alertsPromise]);
+  clearTimeout(slowTimer);
+  alertsReady = true;
   if (a.status === 'fulfilled') {
     const near = a.value.list.filter((x) => x.ll[0] !== undefined);
     map?.drawAlerts(near);
@@ -116,32 +156,14 @@ async function loadLive({ quiet = false } = {}) {
       bits.unshift(`GDACS ${top.alert} alert: ${top.typeLabel} ${top.name} (${top.country})`);
       if (!quiet) log('Hazard watch', `noted live GDACS ${top.alert} ${top.typeLabel.toLowerCase()} alert for ${top.name}`, 'warn');
     } else {
-      bits.push(`no Orange/Red GDACS alerts within the India window`);
+      bits.push('no Orange/Red GDACS alerts within the India window');
     }
     $('#mapCredit').textContent = `OSM · ${near.length} GDACS alerts plotted`;
   } else {
     bits.push('GDACS feed unavailable');
   }
 
-  if (q.status === 'fulfilled') {
-    const near = q.value.list.filter((x) => {
-      const dx = (x.ll[0] - CENTRE[0]) ** 2 + (x.ll[1] - CENTRE[1]) ** 2;
-      return Math.sqrt(dx) < 5.4;
-    });
-    map?.drawQuakes(q.value.list.filter((x) => x.mag >= 2.5));
-    const biggest = near.reduce((m, x) => (x.mag > (m?.mag ?? 0) ? x : m), null);
-    if (biggest) bits.push(`USGS M${biggest.mag.toFixed(1)} within ~600 km in the past 24 h`);
-    else bits.push(`no M2.5+ earthquakes within ~600 km in 24 h`);
-  } else {
-    bits.push('USGS feed unavailable');
-  }
-
-  watchText.textContent = bits.join(' · ');
-  const okCount = [w, r, q, a].filter((x) => x.status === 'fulfilled').length;
-  watchStatus.textContent = okCount === 4 ? 'ALL LIVE' : okCount ? `${okCount}/4 LIVE` : 'OFFLINE';
-  watchStatus.className = 'pill ' + (okCount === 4 ? 'ok' : okCount ? 'warn' : 'bad');
-  $('#watchSrc').textContent = `GDACS · USGS · OPEN-METEO`;
-  setFeedState(okCount, 4);
+  paint();
 }
 
 async function loadRoute() {

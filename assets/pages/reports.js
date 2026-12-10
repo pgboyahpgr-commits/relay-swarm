@@ -23,10 +23,11 @@ function renderSources() {
   $('#sourceList').innerHTML = SOURCES.map(([name, note, key]) => {
     const e = h.detail[key];
     const ok = e ? e.ok : null;
+    const state = ok === false ? 'down' : ok === true ? 'live' : e ? 'checking' : 'idle';
     return `<div class="feed-item">
       <i class="feed-dot ${ok === false ? 'red' : ok ? '' : 'blue'}">${ok === false ? '×' : ok ? '✓' : '·'}</i>
       <div><p><b>${name}</b></p><small>${note}</small></div>
-      <span style="margin-left:auto">${pill(ok === false ? 'down' : ok ? 'live' : 'idle', ok === false ? 'bad' : ok ? 'ok' : 'mute')}</span>
+      <span style="margin-left:auto">${pill(state, ok === false ? 'bad' : ok ? 'ok' : e ? 'info' : 'mute')}</span>
     </div>`;
   }).join('');
 }

@@ -27,6 +27,11 @@ function markFeed(name, ok, source) {
   window.dispatchEvent(new CustomEvent('relay:feeds', { detail: health() }));
 }
 
+/** Mark a feed as in flight so the UI can say "checking" instead of "idle". */
+function markPending(name) {
+  markFeed(name, null, 'requesting');
+}
+
 async function timedFetch(url, ms = 9000) {
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), ms);
@@ -40,16 +45,17 @@ async function timedFetch(url, ms = 9000) {
 }
 
 /** Ask our own Go proxy first (allow-listed, cached), then the public API directly. */
-export async function live(feed, params = {}, direct = null) {
+export async function live(feed, params = {}, direct = null, ms = 9000) {
   const qs = new URLSearchParams({ feed, ...params });
+  markPending(feed);
   try {
-    const data = await timedFetch(`/api/live?${qs}`);
+    const data = await timedFetch(`/api/live?${qs}`, ms);
     markFeed(feed, true, 'proxy');
     return { data, source: 'proxy' };
   } catch {
     if (!direct) { markFeed(feed, false, 'down'); throw new Error(`${feed} unavailable`); }
     try {
-      const data = await timedFetch(direct);
+      const data = await timedFetch(direct, ms);
       markFeed(feed, true, 'direct');
       return { data, source: 'direct' };
     } catch {
@@ -136,7 +142,7 @@ export async function quakes() {
 const EVENT_LABEL = { EQ: 'Earthquake', TC: 'Tropical cyclone', FL: 'Flood', WF: 'Wildfire', VO: 'Volcano', DR: 'Drought', TS: 'Tsunami' };
 
 export async function alerts() {
-  const { data, source } = await live('gdacs', {}, 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=FL,TC,EQ,WF&alertlevel=Orange;Red&limit=40');
+  const { data, source } = await live('gdacs', {}, 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=FL,TC,EQ,WF&alertlevel=Orange;Red&limit=40', 24000);
   const rows = (data.features || []).map((f) => {
     const p = f.properties || {};
     return {
