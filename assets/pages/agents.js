@@ -154,19 +154,19 @@ async function run(kind) {
   }
 
   /* 4 · equity ------------------------------------------------------------- */
-  setStep('equity', { state: 'run', text: 'Ranking sites by people served per unit allocated…' });
+  setStep('equity', { state: 'run', text: 'Ranking sites by people still uncovered after stock…' });
   await wait(340);
-  const ranked = covered.map((r) => {
-    const units = r.needs.reduce((a, n) => a + needQty(r, n), 0);
-    return { ...r, score: r.people / units, units };
-  }).sort((a, b) => b.score - a.score);
+  const ranked = covered.map((r) => ({
+    ...r,
+    uncovered: Math.round(r.people * (1 - r.ratio)),
+  })).sort((a, b) => b.uncovered - a.uncovered);
   setStep('equity', {
     state: 'done',
-    text: `Highest yield first: ${ranked[0].site} (${(ranked[0].score).toFixed(1)} people per unit). ${ranked.at(-1).site} ranks last at ${(ranked.at(-1).score).toFixed(1)}.`,
+    text: `Highest unmet need first: ${ranked[0].site} (${ranked[0].uncovered.toLocaleString('en-IN')} people still uncovered). ${ranked.at(-1).site} is last at ${ranked.at(-1).uncovered.toLocaleString('en-IN')}.`,
     meta: `${ranked.length} SITES RANKED`,
   });
   agentState('equity', 'Done', 'ok');
-  rationale.push(`Equity ranks by people served per unit, not by who asked first: ${ranked[0].site} tops the list and ${ranked.at(-1).site} is last. A commander can override this, and should, when a site has an unmeasured need.`);
+  rationale.push(`Equity ranks by people still uncovered after the stock that exists, not by who asked first or by tonnage: ${ranked[0].site} carries the largest gap. A commander can override this, and should, when a site has an unmeasured need.`);
 
   /* 5 · commander ---------------------------------------------------------- */
   setStep('commander', { state: 'hold', text: 'Plan is built and waiting. It will not be dispatched without a human decision.', meta: 'HOLD · REQUIRES AUTHORISATION' });
