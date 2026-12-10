@@ -136,8 +136,9 @@ type alertEnvelope struct {
 }
 
 // serveAlerts tries GDACS first (it carries official alert levels), then NASA
-// EONET (open natural events). GDACS regularly takes 20+ seconds or times out;
-// a response that names its own source is better than an empty panel.
+// EONET (open natural events). GDACS regularly takes 20+ seconds or times out,
+// so it gets a 12-second budget before the fallback is tried; a response that
+// names its own source is better than an empty panel.
 func serveAlerts(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 24*time.Second)
 	defer cancel()
@@ -204,7 +205,7 @@ func gdacsAlerts(ctx context.Context) ([]alert, error) {
 		"https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromDate=%s&toDate=%s&alertlevel=Orange;Red&eventlist=FL,TC,EQ,WF&limit=40",
 		now.AddDate(0, 0, -45).Format("2006-01-02"), now.Format("2006-01-02"))
 
-	body, err := fetch(ctx, target, 20*time.Second)
+	body, err := fetch(ctx, target, 12*time.Second)
 	if err != nil {
 		return nil, err
 	}
