@@ -1,6 +1,6 @@
 /* map-page.js — full situational map */
 
-import { $, $$, state, toast, setFeedState, stampIST } from '../core.js';
+import { $, $$, state, toast, setFeedState, stampIST, esc } from '../core.js';
 import { CENTRE, RIVER_POINT, HUBS, PRIORITY_META, weather, river, riverBand, quakes, alerts, route, fleet, health } from '../data.js';
 import { createMap } from '../map.js';
 import { pill, chip, sparkline } from '../ui.js';
@@ -144,12 +144,12 @@ async function loadAlerts() {
     map?.drawAlerts(a.list);
     const rows = a.list.slice(0, 12).map((x) => `
       <tr>
-        <td><span class="cell-main">${x.name}</span><span class="cell-sub">${x.severity || x.id}</span></td>
-        <td>${x.typeLabel}</td>
+        <td><span class="cell-main">${esc(x.name)}</span><span class="cell-sub">${esc(x.severity || x.id)}</span></td>
+        <td>${esc(x.typeLabel)}</td>
         <td>${pill(x.alert, x.alert === 'Red' ? 'bad' : x.alert === 'Orange' ? 'warn' : 'info')}</td>
-        <td>${x.country || '—'}</td>
+        <td>${esc(x.country || '—')}</td>
         <td class="tiny">${x.from ? new Date(x.from).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}</td>
-        <td>${x.url ? `<a class="btn sm ghost" href="${x.url}" target="_blank" rel="noopener">Source ↗</a>` : ''}</td>
+        <td>${/^https?:\/\//i.test(x.url || '') ? `<a class="btn sm ghost" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>` : ''}</td>
       </tr>`).join('');
     $('#alertBody').innerHTML = rows || '<tr><td colspan="6" class="tiny" style="padding:18px">No Orange or Red alerts returned right now.</td></tr>';
     $('#alertProv').textContent = 'Live';

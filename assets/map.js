@@ -2,6 +2,7 @@
    Tiles and route geometry are real; scenario markers are generated. */
 
 import { CENTRE, HUBS, PRIORITY_META, noteFeed } from './data.js';
+import { esc } from './core.js';
 
 const TILES = {
   street: {
@@ -126,7 +127,7 @@ export function createMap(host, opts = {}) {
         window.L.circleMarker(q.ll, {
           radius: Math.min(12, 4 + q.mag), color: '#fff', weight: 1.6,
           fillColor: q.mag >= 4 ? '#bf5347' : '#d9a54a', fillOpacity: 0.8,
-        }).bindPopup(`<b>USGS M${q.mag.toFixed(1)}</b>${q.place}<br>Depth ${q.depth} km · past 24 h`).addTo(layers.quakes);
+        }).bindPopup(`<b>USGS M${esc(q.mag.toFixed(1))}</b>${esc(q.place)}<br>Depth ${esc(q.depth)} km · past 24 h`).addTo(layers.quakes);
       });
     },
 
@@ -137,7 +138,7 @@ export function createMap(host, opts = {}) {
         window.L.marker(a.ll, {
           icon: pin(`<span class="alert-pin ${a.alert === 'Red' ? 'red' : 'orange'}">!</span>`),
           title: `${a.name} · ${a.typeLabel}`,
-        }).bindPopup(`<b>${a.name}</b>${a.typeLabel} · ${a.alert} alert<br>${a.country || ''}<br><em>GDACS public alert feed</em>`).addTo(layers.alerts);
+        }).bindPopup(`<b>${esc(a.name)}</b>${esc(a.typeLabel)} · ${esc(a.alert)} alert<br>${esc(a.country || '')}<br><em>Live public alert feed</em>`).addTo(layers.alerts);
       });
     },
 
