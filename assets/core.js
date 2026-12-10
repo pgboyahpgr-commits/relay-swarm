@@ -180,7 +180,7 @@ function renderFooters() {
   $$('[data-footer]').forEach((f) => {
     f.innerHTML = `
       <span>RELAY <span class="sep">/</span> RESPONSE OPERATIONS</span>
-      <span><i class="status-dot"></i> Public feeds <b data-feed-state>connecting…</b>
+      <span><i class="status-dot"></i> Public feeds <b data-feed-state>on demand</b>
         <span class="sep">·</span> <button type="button" data-open-permissions>Browser permissions</button>
         <span class="sep">·</span> <a href="/about">Data &amp; limitations</a></span>
       <span>DESIGNED FOR HUMAN-LED RESPONSE</span>`;

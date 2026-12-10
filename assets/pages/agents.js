@@ -135,7 +135,7 @@ async function run(kind) {
   /* 3 · routing ------------------------------------------------------------ */
   setStep('routing', { state: 'run', text: 'Requesting a live OSRM road route…' });
   const target = covered.sort((a, b) => ({ critical: 0, high: 1, medium: 2, low: 3 }[a.priority] - { critical: 0, high: 1, medium: 2, low: 3 }[b.priority]))[0];
-  const hub = HUBS.reduce((best, h) => (Math.abs(h.ll[0] - target.ll[0]) + Math.abs(h.ll[1] - target.ll[1]) < Math.abs(best.ll[0] - target.ll[0]) + Math.abs(best.ll[1] - target.ll[1]) ? h : best), HUBS[0]);
+  const hub = HUBS.filter((h) => Math.hypot(h.ll[0] - target.ll[0], h.ll[1] - target.ll[1]) > 0.02).reduce((best, h) => (Math.hypot(h.ll[0] - target.ll[0], h.ll[1] - target.ll[1]) < Math.hypot(best.ll[0] - target.ll[0], best.ll[1] - target.ll[1]) ? h : best), HUBS[0]);
   let road = null;
   await wait(300);
   try {

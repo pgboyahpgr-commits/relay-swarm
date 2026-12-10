@@ -107,7 +107,7 @@ function renderDetail() {
       ${plan.risks?.length ? `<div class="note" style="margin-top:10px"><span>!</span><div>${plan.risks.map((x) => `<b>${x}</b>`).join('<br>')}</div></div>` : ''}
       <div class="kicker" style="margin-top:12px">ROAD ROUTE</div>
       <div class="summary-box" style="margin-top:6px">
-        <div class="summary-row"><span>Geometry</span><b>${plan.route?.km ? `${plan.route.km.toFixed(1)} km · ${Math.round(plan.route.min)} min` : 'OSRM unavailable'}</b></div>
+        <div class="summary-row"><span>Geometry</span><b>${plan.route?.km ? `${plan.route.km.toFixed(1)} km · ${Math.round(plan.route.min)} min` : 'no distance returned'}</b></div>
         <div class="summary-row"><span>Source</span><b>${plan.route?.source || '—'}</b></div>
         <div class="summary-row"><span>Advisory</span><b style="max-width:60%;text-align:right;font-weight:600">${plan.route?.note || ''}</b></div>
       </div>
@@ -196,7 +196,7 @@ async function buildPlan() {
   }
 
   let road = null;
-  const hub = HUBS.reduce((best, h) => (Math.abs(h.ll[0] - r.ll[0]) + Math.abs(h.ll[1] - r.ll[1]) < Math.abs(best.ll[0] - r.ll[0]) + Math.abs(best.ll[1] - r.ll[1]) ? h : best), HUBS[0]);
+  const hub = HUBS.filter((h) => Math.hypot(h.ll[0] - r.ll[0], h.ll[1] - r.ll[1]) > 0.02).reduce((best, h) => (Math.hypot(h.ll[0] - r.ll[0], h.ll[1] - r.ll[1]) < Math.hypot(best.ll[0] - r.ll[0], best.ll[1] - r.ll[1]) ? h : best), HUBS[0]);
   try {
     const rr = await route(hub.ll, r.ll);
     road = { km: rr.km, min: rr.min, source: `OSRM · ${rr.source} · ${hub.name} → ${r.site}`, note: 'Public demo server. Closure-unaware; verify access before dispatch.' };
