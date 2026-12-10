@@ -15,7 +15,7 @@ const SOURCES = [
   ['Open-Meteo Flood', 'Modelled river discharge', 'flood'],
   ['Open-Meteo Air Quality', 'PM2.5 / EAQI', 'air'],
   ['USGS', 'Past 24 h earthquakes', 'quakes'],
-  ['GDACS', 'Orange / Red disaster alerts', 'gdacs'],
+  ['Disaster alerts', 'GDACS, fallback NASA EONET', 'alerts'],
 ];
 
 function renderSources() {
@@ -85,9 +85,9 @@ async function generate() {
   }
   if (a.status === 'fulfilled') {
     const regional = a.value.list.filter((x) => x.ll[0] > 8 && x.ll[0] < 24 && x.ll[1] > 76 && x.ll[1] < 92);
-    lines.push(`- GDACS: ${regional.length ? regional.slice(0, 3).map((x) => `${x.alert} ${x.typeLabel.toLowerCase()} ${x.name}`).join('; ') : 'no Orange/Red alerts within the India window right now.'}`);
+    lines.push(`- Disaster alerts${a.value.provider ? ` (${a.value.provider})` : ''}: ${regional.length ? regional.slice(0, 3).map((x) => `${x.alert} ${x.typeLabel.toLowerCase()} ${x.name}`).join('; ') : 'no Orange/Red alerts within the India window right now.'}`);
   } else {
-    lines.push(`- GDACS: feed unavailable.`);
+    lines.push(`- Disaster alerts: feed unavailable.`);
   }
   lines.push(``);
   lines.push(`## Allocation and approvals (exercise state)`);
@@ -109,13 +109,13 @@ async function generate() {
   s.activity.slice(0, 12).forEach((x) => lines.push(`- ${stampIST(new Date(x.at))} — ${x.who}: ${x.what}`));
   lines.push(``);
   lines.push(`## What is live and what is simulated`);
-  lines.push(`Live: OpenStreetMap tiles, OSRM road geometry and travel time, Open-Meteo weather, modelled river discharge and air quality, USGS seismicity, GDACS alerts.`);
+  lines.push(`Live: OpenStreetMap tiles, OSRM road geometry and travel time, Open-Meteo weather, modelled river discharge and air quality, USGS seismicity, GDACS / NASA EONET alerts.`);
   lines.push(`Simulated: the incident itself, request sites, headcounts, inventory, fleet, drivers, delivery status and the allocation engine's stock figures.`);
   lines.push(``);
   lines.push(`## Limitations`);
   lines.push(`- OSRM is not closure-aware and is not a safety router.`);
   lines.push(`- Open-Meteo river discharge is a model, not an official flood warning.`);
-  lines.push(`- GDACS and USGS are global public feeds; absence of an alert is not evidence of safety.`);
+  lines.push(`- GDACS, NASA EONET and USGS are global public feeds; absence of an alert is not evidence of safety.`);
   lines.push(`- No SMS, AIS, telematics, warehouse or finance system is connected.`);
   lines.push(`- Human verification and command approval are required before any real dispatch.`);
   lines.push(``);
@@ -130,7 +130,7 @@ async function generate() {
       weather: w.status === 'fulfilled' ? w.value : null,
       river: r.status === 'fulfilled' ? r.value : null,
       quakes: q.status === 'fulfilled' ? q.value.list.length : null,
-      gdacs: a.status === 'fulfilled' ? a.value.list.length : null,
+      alerts: a.status === 'fulfilled' ? a.value.list.length : null,
     },
     requests: s.requests,
     stock: s.stock,

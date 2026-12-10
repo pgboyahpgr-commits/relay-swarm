@@ -146,15 +146,15 @@ async function loadAlerts() {
       <tr>
         <td><span class="cell-main">${x.name}</span><span class="cell-sub">${x.severity || x.id}</span></td>
         <td>${x.typeLabel}</td>
-        <td>${pill(x.alert, x.alert === 'Red' ? 'bad' : 'warn')}</td>
+        <td>${pill(x.alert, x.alert === 'Red' ? 'bad' : x.alert === 'Orange' ? 'warn' : 'info')}</td>
         <td>${x.country || '—'}</td>
         <td class="tiny">${x.from ? new Date(x.from).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—'}</td>
-        <td>${x.url ? `<a class="btn sm ghost" href="${x.url}" target="_blank" rel="noopener">GDACS ↗</a>` : ''}</td>
+        <td>${x.url ? `<a class="btn sm ghost" href="${x.url}" target="_blank" rel="noopener">Source ↗</a>` : ''}</td>
       </tr>`).join('');
     $('#alertBody').innerHTML = rows || '<tr><td colspan="6" class="tiny" style="padding:18px">No Orange or Red alerts returned right now.</td></tr>';
     $('#alertProv').textContent = 'Live';
   } catch {
-    $('#alertBody').innerHTML = '<tr><td colspan="6" class="tiny" style="padding:18px">GDACS feed unavailable — treat absence as unknown, not safe.</td></tr>';
+    $('#alertBody').innerHTML = '<tr><td colspan="6" class="tiny" style="padding:18px">No alert returned — treat absence as unknown, not safe.</td></tr>';
     $('#alertProv').textContent = 'Offline';
     $('#alertProv').className = 'chip warn';
   }
@@ -169,7 +169,7 @@ const SOURCES = [
   { name: 'Open-Meteo Flood', note: 'Modelled river discharge', key: 'flood' },
   { name: 'Open-Meteo Air Quality', note: 'PM2.5, PM10, EAQI', key: 'air' },
   { name: 'USGS earthquakes', note: 'Past 24 h, global', key: 'quakes' },
-  { name: 'GDACS', note: 'Orange / Red disaster alerts', key: 'gdacs' },
+  { name: 'Disaster alerts', note: 'GDACS, fallback NASA EONET', key: 'alerts' },
 ];
 
 function renderSources() {

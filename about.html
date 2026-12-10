@@ -50,7 +50,7 @@
             <li><b>Open-Meteo Flood API</b> — modelled river discharge for the Krishna basin, five-day window.</li>
             <li><b>Open-Meteo Air Quality</b> — PM2.5, PM10 and European AQI for field teams.</li>
             <li><b>USGS</b> — global earthquakes from the past 24 hours, filtered by distance.</li>
-            <li><b>GDACS</b> — Orange and Red global disaster alerts, including tropical cyclones in the Bay of Bengal.</li>
+            <li><b>GDACS</b> — Orange and Red global disaster alerts, including tropical cyclones in the Bay of Bengal. When GDACS does not answer, the same endpoint falls back to <b>NASA EONET</b> open natural events and names the provider it used.</li>
           </ul>
           <p>All of these are fetched through a Go function with a fixed allow-list, a 7-second deadline and a 2 MB response cap. The browser never chooses an upstream host.</p>
         </div>
@@ -80,7 +80,7 @@
           <thead><tr><th>Path</th><th>Role</th></tr></thead>
           <tbody>
             <tr><td><code>/</code> · <code>/map</code> · <code>/requests</code> · <code>/fleet</code> · <code>/supplies</code> · <code>/agents</code> · <code>/reports</code></td><td>Console pages, sharing one design system and one state layer</td></tr>
-            <tr><td><code>GET /api/live?feed=…</code></td><td>Allow-listed public-data proxy: <code>weather</code>, <code>flood</code>, <code>air</code>, <code>quakes</code>, <code>gdacs</code>, <code>route</code>, <code>detour</code></td></tr>
+            <tr><td><code>GET /api/live?feed=…</code></td><td>Allow-listed public-data proxy: <code>weather</code>, <code>flood</code>, <code>air</code>, <code>quakes</code>, <code>alerts</code>, <code>route</code>, <code>detour</code></td></tr>
             <tr><td><code>POST /api/dispatch</code></td><td>Deterministic allocation engine with a written decision log</td></tr>
             <tr><td><code>assets/*.js</code></td><td>ES modules: shell, state, feeds, map, and one module per page</td></tr>
           </tbody>
@@ -103,7 +103,7 @@
           <ul>
             <li><b>OSRM is closure-aware of nothing.</b> A route estimate is not a guarantee of passable road.</li>
             <li><b>River discharge is modelled</b>, not an official flood warning from a water authority.</li>
-            <li><b>No alert is not safety.</b> GDACS and USGS are global feeds; absence proves nothing locally.</li>
+            <li><b>No alert is not safety.</b> GDACS, NASA EONET and USGS are global feeds; absence proves nothing locally.</li>
             <li><b>No real integrations.</b> No SMS gateway, AIS, telematics, warehouse, hospital or finance system.</li>
             <li><b>No persistence beyond this browser.</b> Clearing site data resets the exercise.</li>
             <li><b>Not a decision-maker.</b> A human commander authorises every dispatch, deliberately.</li>

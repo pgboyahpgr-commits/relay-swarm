@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,7 +23,6 @@ func TestBuildTargetUsesAllowListedHosts(t *testing.T) {
 		"flood":   "https://flood-api.open-meteo.com/v1/flood",
 		"air":     "https://air-quality-api.open-meteo.com/v1/air-quality",
 		"quakes":  "https://earthquake.usgs.gov/",
-		"gdacs":   "https://www.gdacs.org/",
 		"route":   "https://router.project-osrm.org/route/v1/driving/",
 		"detour":  "https://router.project-osrm.org/route/v1/driving/",
 	}
@@ -120,5 +120,34 @@ func TestHandlerRejectsMalformedCoordinates(t *testing.T) {
 	Handler(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestFirstPointHandlesPointAndPolygon(t *testing.T) {
+	lat, lon, ok := firstPoint(json.RawMessage(`[80.2,15.8]`))
+	if !ok || lat != 15.8 || lon != 80.2 {
+		t.Fatalf("point = %v %v %v", lat, lon, ok)
+	}
+	lat, lon, ok = firstPoint(json.RawMessage(`[[[80.1,15.1],[80.2,15.2]]]`))
+	if !ok || lat != 15.1 || lon != 80.1 {
+		t.Fatalf("polygon = %v %v %v", lat, lon, ok)
+	}
+	if _, _, ok := firstPoint(json.RawMessage(`"nope"`)); ok {
+		t.Error("a non-coordinate payload should not parse")
+	}
+}
+
+func TestAlertEnvelopeRoundTrips(t *testing.T) {
+	e := alertEnvelope{
+		Source: "NASA EONET",
+		Note:   "Open natural events.",
+		Alerts: []alert{{ID: "EONET_1", Name: "Tropical Cyclone Kaani", Type: "Severe Storms", Alert: "Open", Lat: 15.8, Lon: 80.2}},
+	}
+	body, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"source":"NASA EONET"`) || !strings.Contains(string(body), `"alert":"Open"`) {
+		t.Errorf("unexpected envelope: %s", body)
 	}
 }

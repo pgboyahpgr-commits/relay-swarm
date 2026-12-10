@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a120f">
 <title>Live map — Relay</title>
-<meta name="description" content="Live situational map for the Krishna basin: OpenStreetMap tiles, GDACS disaster alerts, USGS earthquakes, Open-Meteo river discharge and real OSRM road routing.">
+<meta name="description" content="Live situational map for the Krishna basin: OpenStreetMap tiles, GDACS and NASA EONET disaster alerts, USGS earthquakes, Open-Meteo river discharge and real OSRM road routing.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="preconnect" href="https://tile.openstreetmap.org">
@@ -43,7 +43,7 @@
           </div>
           <div class="seg" role="group" aria-label="Overlays">
             <button type="button" data-layer="quakes" aria-pressed="true">Quakes</button>
-            <button type="button" data-layer="alerts" aria-pressed="true">GDACS</button>
+            <button type="button" data-layer="alerts" aria-pressed="true">Alerts</button>
             <button type="button" data-layer="requests" aria-pressed="true">Requests</button>
             <button type="button" data-layer="trucks" aria-pressed="false">Fleet</button>
           </div>
@@ -56,7 +56,7 @@
           <span><i class="route"></i> OSRM route estimate</span>
           <span><i class="zone"></i> Scenario impact zone</span>
           <span><i style="background:#d9a54a"></i> USGS earthquake</span>
-          <span><i style="background:#bf5347"></i> GDACS Orange / Red</span>
+          <span><i style="background:#bf5347"></i> Orange / Red alert</span>
         </div>
         <div class="map-overlay map-credit" id="mapCredit">OpenStreetMap · OSRM · USGS · GDACS</div>
       </div>
@@ -118,7 +118,7 @@
     </div>
 
     <section class="panel">
-      <div class="panel-head compact"><div><div class="kicker">LIVE ALERT FEED · GDACS</div><h2>Regional and global disaster alerts</h2></div><span class="chip live" id="alertProv">Live</span></div>
+      <div class="panel-head compact"><div><div class="kicker">LIVE ALERT FEED · GDACS / NASA EONET</div><h2>Regional and global disaster alerts</h2></div><span class="chip live" id="alertProv">Live</span></div>
       <div class="table-wrap"><table><thead><tr><th>Event</th><th>Type</th><th>Alert</th><th>Country</th><th>Window</th><th></th></tr></thead><tbody id="alertBody"></tbody></table></div>
     </section>
   </main>

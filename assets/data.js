@@ -141,24 +141,26 @@ export async function quakes() {
   return { list, source };
 }
 
-/* ------------------------------------------------------------ GDACS alerts */
-
-const EVENT_LABEL = { EQ: 'Earthquake', TC: 'Tropical cyclone', FL: 'Flood', WF: 'Wildfire', VO: 'Volcano', DR: 'Drought', TS: 'Tsunami' };
+/* ------------------------------------------- disaster alerts (GDACS/EONET) */
 
 export async function alerts() {
-  const { data, source } = await live('gdacs', {}, 'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=FL,TC,EQ,WF&alertlevel=Orange;Red&limit=40', 24000);
-  const rows = (data.features || []).map((f) => {
-    const p = f.properties || {};
-    return {
-      id: `${p.eventtype}${p.eventid}`,
-      type: p.eventtype, typeLabel: EVENT_LABEL[p.eventtype] || p.eventtype,
-      name: p.eventname || 'Unnamed event',
-      alert: p.alertlevel, country: p.country, from: p.fromdate, to: p.todate,
-      severity: p.severitydata?.severitytext || '', ll: [p.latitude ?? f.geometry?.coordinates?.[1], p.longitude ?? f.geometry?.coordinates?.[0]],
-      url: p.url?.report || null,
-    };
-  }).filter((a) => a.name !== 'Unnamed event');
-  return { list: rows, source };
+  // The proxy normalises GDACS and NASA EONET into one shape and names the
+  // upstream that answered, so the console never guesses at severity.
+  const { data, source } = await live('alerts', {}, null, 26000);
+  const rows = (data.alerts || []).map((a) => ({
+    id: a.id,
+    type: a.type,
+    typeLabel: a.type,
+    name: a.name,
+    alert: a.alert,
+    country: a.country || '',
+    from: a.from,
+    to: a.to,
+    severity: '',
+    ll: [a.lat, a.lon],
+    url: a.url || null,
+  })).filter((a) => Number.isFinite(a.ll[0]) && Number.isFinite(a.ll[1]));
+  return { list: rows, source, provider: data.source || 'GDACS', note: data.note || '' };
 }
 
 /* ----------------------------------------------------------------- route */

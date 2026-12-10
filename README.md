@@ -33,11 +33,11 @@ All keyless public feeds, relayed through a Go function with a fixed allow-list,
 - **Open-Meteo Flood API** — modelled river discharge, 5-day window
 - **Open-Meteo Air Quality** — PM2.5, PM10, European AQI
 - **USGS** — global earthquakes, past 24 hours
-- **GDACS** — Orange and Red global disaster alerts
+- **GDACS** — Orange and Red global disaster alerts, with **NASA EONET** open natural events as a labelled fallback
 
 If a feed fails, the interface states the failure. It never fills the gap with a guess.
 
-GDACS is a slow inter-agency aggregate (7–20 s cold). The console paints the three fast feeds first, marks GDACS "loading…" then "delayed", and upgrades itself when the alerts land. The proxy gives GDACS a 20-second budget and caches it for 15 minutes with `stale-if-error`, so a flaky upstream serves the last good copy instead of an empty panel.
+GDACS is a slow, intermittently broken inter-agency aggregate (observed 1 s cached, 37 s cold, and outright timeouts). So the alert feed is defended in three layers: the console paints the three fast feeds first and marks alerts "loading…" then "delayed"; the proxy tries GDACS for 20 seconds and then falls back to NASA EONET; and the normalised response names the upstream that answered (`source: "GDACS"` or `"NASA EONET"`). EONET has no alert levels, so its events are reported as `Open` rather than given a severity they do not have.
 
 ## What is simulated
 
@@ -63,7 +63,7 @@ If the function is unreachable, the client shows a local copy of the same rules 
 
 | Endpoint | Notes |
 |---|---|
-| `GET /api/live?feed=weather\|flood\|air\|quakes\|gdacs\|route\|detour` | `lat`, `lon` optional; `from`, `to` as `lat,lon` for routing |
+| `GET /api/live?feed=weather\|flood\|air\|quakes\|alerts\|route\|detour` | `lat`, `lon` optional; `from`, `to` as `lat,lon` for routing. `alerts` normalises GDACS and NASA EONET and reports which one answered |
 | `POST /api/dispatch` | Deterministic allocation; rejects unknown JSON fields |
 
 ## Run locally
@@ -88,7 +88,7 @@ Both packages pass. Tests cover allocation ceilings, the reserve floor, duplicat
 
 - OSRM is not closure-aware and is not a safety router.
 - Open-Meteo river discharge is a model, not an official flood warning.
-- GDACS and USGS are global feeds: no alert is not local safety.
+- GDACS, NASA EONET and USGS are global feeds: no alert is not local safety.
 - No SMS, AIS, telematics, warehouse, hospital or finance integration is connected.
 - State lives in this browser's `localStorage` only.
 - A human commander authorises every dispatch. That is the design, not a gap.

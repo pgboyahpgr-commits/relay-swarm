@@ -80,12 +80,12 @@ async function loadLive({ quiet = false } = {}) {
   const watchText = $('#watchText');
   const watchStatus = $('#watchStatus');
   if (!quiet) {
-    watchText.textContent = 'Reading GDACS, USGS, Open-Meteo river and weather feeds…';
+    watchText.textContent = 'Reading disaster alerts, USGS, Open-Meteo river and weather feeds…';
     watchStatus.textContent = 'CONNECTING';
     watchStatus.className = 'pill mute';
   }
 
-  // GDACS is an inter-agency aggregate and can take 15 s cold. Start it now,
+  // Disaster alerts aggregate two upstreams and can take 20 s cold. Start now,
   // paint the three fast feeds immediately, then fold alerts in when they land.
   const alertsPromise = alerts();
   const [w, r, q] = await Promise.allSettled([weather(CENTRE), river(RIVER_POINT), quakes()]);
@@ -123,7 +123,7 @@ async function loadLive({ quiet = false } = {}) {
     bits.push('USGS feed unavailable');
   }
 
-  // First paint: three feeds in, GDACS still outstanding.
+  // First paint: three feeds in, alerts still outstanding.
   const paint = () => {
     watchText.textContent = bits.join(' · ');
     const fast = [w, r, q].filter((x) => x.status === 'fulfilled').length;
@@ -131,11 +131,11 @@ async function loadLive({ quiet = false } = {}) {
     watchStatus.textContent = !alertsReady ? `${fast}/4 LIVE` : done === 4 ? 'ALL LIVE' : done ? `${done}/4 LIVE` : 'OFFLINE';
     watchStatus.className = 'pill ' + (!alertsReady ? 'warn' : done === 4 ? 'ok' : done ? 'warn' : 'bad');
     $('#watchSrc').textContent = alertsReady
-      ? 'GDACS · USGS · OPEN-METEO'
-      : `USGS · OPEN-METEO · GDACS ${slow ? 'delayed' : 'loading…'}`;
+      ? 'ALERTS · USGS · OPEN-METEO'
+      : `USGS · OPEN-METEO · ALERTS ${slow ? 'delayed' : 'loading…'}`;
     setFeedState(done, 4);
     watchStatus.title = !alertsReady
-      ? 'GDACS alerts are still outstanding; the rest of this strip is live'
+      ? 'Disaster alerts are still outstanding; the rest of this strip is live'
       : '';
   };
   let alertsReady = false;
@@ -153,14 +153,14 @@ async function loadLive({ quiet = false } = {}) {
     const regional = near.filter((x) => x.country === 'India' || (x.ll[0] > 8 && x.ll[0] < 24 && x.ll[1] > 76 && x.ll[1] < 92));
     if (regional.length) {
       const top = regional[0];
-      bits.unshift(`GDACS ${top.alert} alert: ${top.typeLabel} ${top.name} (${top.country})`);
-      if (!quiet) log('Hazard watch', `noted live GDACS ${top.alert} ${top.typeLabel.toLowerCase()} alert for ${top.name}`, 'warn');
+      bits.unshift(`${a.value.provider}: ${top.alert} alert, ${top.typeLabel.toLowerCase()} ${top.name}${top.country ? ` (${top.country})` : ''}`);
+      if (!quiet) log('Hazard watch', `noted live ${a.value.provider} ${top.alert} alert: ${top.typeLabel.toLowerCase()} ${top.name}`, 'warn');
     } else {
-      bits.push('no Orange/Red GDACS alerts within the India window');
+      bits.push('no Orange/Red alerts in the India window');
     }
-    $('#mapCredit').textContent = `OSM · ${near.length} GDACS alerts plotted`;
+    $('#mapCredit').textContent = `OSM · ${near.length} alerts plotted · ${a.value.provider}`;
   } else {
-    bits.push('GDACS feed unavailable');
+    bits.push('disaster alert feed unavailable');
   }
 
   paint();

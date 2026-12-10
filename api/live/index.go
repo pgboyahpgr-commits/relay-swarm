@@ -2,7 +2,9 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -10,7 +12,7 @@ import (
 	"time"
 )
 
-// maxBody caps how much of an upstream response is relayed to the browser.
+// maxBody caps how much of an upstream response is read.
 const maxBody = 2 << 20
 
 // defaultArea is the Krishna basin response area used when no coordinates are supplied.
@@ -40,6 +42,13 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Disaster alerts are aggregated from two upstreams and normalised into one
+	// shape, so they take their own path.
+	if feed == "alerts" || feed == "gdacs" {
+		serveAlerts(w, r)
+		return
+	}
+
 	target, ttl, err := buildTarget(feed, lat, lon, q)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
@@ -49,26 +58,49 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), timeoutFor(feed))
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	body, err := fetch(ctx, target, timeoutFor(feed))
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, "could not create upstream request")
+		writeErr(w, http.StatusBadGateway, err.Error())
 		return
 	}
-		req.Header.Set("User-Agent", "Relay-Response-Hackathon/2.0 (public-data-prototype)")
+
+	writeJSON(w, body, ttl)
+}
+
+// fetch performs a bounded upstream GET and returns the body.
+func fetch(ctx context.Context, target string, timeout time.Duration) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, fmt.Errorf("could not create upstream request")
+	}
+	req.Header.Set("User-Agent", "Relay-Response-Hackathon/2.0 (public-data-prototype)")
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := (&http.Client{Timeout: timeoutFor(feed)}).Do(req)
+	resp, err := (&http.Client{Timeout: timeout}).Do(req)
 	if err != nil {
-		writeErr(w, http.StatusBadGateway, "upstream feed unavailable")
-		return
+		return nil, fmt.Errorf("upstream feed unavailable")
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		writeErr(w, http.StatusBadGateway, fmt.Sprintf("upstream returned %d", resp.StatusCode))
-		return
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || resp.StatusCode == http.StatusNoContent {
+		return nil, fmt.Errorf("upstream returned %d", resp.StatusCode)
 	}
 
+	buf, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+	if err != nil {
+		return nil, fmt.Errorf("upstream read failed")
+	}
+	if len(buf) > maxBody {
+		return nil, fmt.Errorf("upstream response too large")
+	}
+	if len(buf) == 0 {
+		return nil, fmt.Errorf("upstream returned no data")
+	}
+	return buf, nil
+}
+
+// writeJSON relays bytes with provenance-preserving cache headers.
+func writeJSON(w http.ResponseWriter, body []byte, ttl int) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if ttl > 0 {
 		// stale-if-error keeps the last good copy in front of a flaky upstream
@@ -78,31 +110,241 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		w.Header().Set("Cache-Control", "no-store")
 	}
-
-	buf := make([]byte, 0, 32<<10)
-	tmp := make([]byte, 32<<10)
-	for {
-		n, rerr := resp.Body.Read(tmp)
-		if n > 0 {
-			if len(buf)+n > maxBody {
-				writeErr(w, http.StatusBadGateway, "upstream response too large")
-				return
-			}
-			buf = append(buf, tmp[:n]...)
-		}
-		if rerr != nil {
-			break
-		}
-	}
-	_, _ = w.Write(buf)
+	_, _ = w.Write(body)
 }
 
-// timeoutFor gives the slowest upstream the room it needs. GDACS is a large
-// inter-agency aggregation and regularly takes 7-15 seconds; every other feed
-// answers well inside the default budget.
+/* ------------------------------------------------------- disaster alerts */
+
+// alert is the normalised shape the console renders, whichever upstream answered.
+type alert struct {
+	ID      string  `json:"id"`
+	Name    string  `json:"name"`
+	Type    string  `json:"type"`
+	Alert   string  `json:"alert"`
+	Country string  `json:"country"`
+	From    string  `json:"from"`
+	To      string  `json:"to"`
+	Lat     float64 `json:"lat"`
+	Lon     float64 `json:"lon"`
+	URL     string  `json:"url"`
+}
+
+type alertEnvelope struct {
+	Source string  `json:"source"`
+	Note   string  `json:"note"`
+	Alerts []alert `json:"alerts"`
+}
+
+// serveAlerts tries GDACS first (it carries official alert levels), then NASA
+// EONET (open natural events). GDACS regularly takes 20+ seconds or times out;
+// a response that names its own source is better than an empty panel.
+func serveAlerts(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 24*time.Second)
+	defer cancel()
+
+	if list, err := gdacsAlerts(ctx); err == nil && len(list) > 0 {
+		writeAlerts(w, alertEnvelope{
+			Source: "GDACS",
+			Note:   "Orange and Red alerts from the GDACS aggregation, past 45 days.",
+			Alerts: list,
+		})
+		return
+	}
+
+	if list, err := eonetAlerts(ctx); err == nil && len(list) > 0 {
+		writeAlerts(w, alertEnvelope{
+			Source: "NASA EONET",
+			Note:   "Open natural events from the NASA Earth Observatory. EONET does not assign an alert level, so events are reported as open, not graded.",
+			Alerts: list,
+		})
+		return
+	}
+
+	writeErr(w, http.StatusBadGateway, "upstream feeds unavailable")
+}
+
+func writeAlerts(w http.ResponseWriter, e alertEnvelope) {
+	body, err := json.Marshal(e)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not encode alerts")
+		return
+	}
+	// Shorter cache than the raw feeds: this is a computed view of two upstreams.
+	writeJSON(w, body, 600)
+}
+
+type gdacsFeature struct {
+	Geometry struct {
+		Coordinates []float64 `json:"coordinates"`
+	} `json:"geometry"`
+	Properties struct {
+		EventType  string   `json:"eventtype"`
+		EventID    int      `json:"eventid"`
+		EventName  string   `json:"eventname"`
+		AlertLevel string   `json:"alertlevel"`
+		Country    string   `json:"country"`
+		FromDate   string   `json:"fromdate"`
+		ToDate     string   `json:"todate"`
+		Latitude   *float64 `json:"latitude"`
+		Longitude  *float64 `json:"longitude"`
+		URL        struct {
+			Report string `json:"report"`
+		} `json:"url"`
+	} `json:"properties"`
+}
+
+var gdacsTypeLabel = map[string]string{
+	"EQ": "Earthquake", "TC": "Tropical cyclone", "FL": "Flood", "WF": "Wildfire",
+	"VO": "Volcano", "DR": "Drought", "TS": "Tsunami",
+}
+
+func gdacsAlerts(ctx context.Context) ([]alert, error) {
+	now := time.Now().UTC()
+	target := fmt.Sprintf(
+		"https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromDate=%s&toDate=%s&alertlevel=Orange;Red&eventlist=FL,TC,EQ,WF&limit=40",
+		now.AddDate(0, 0, -45).Format("2006-01-02"), now.Format("2006-01-02"))
+
+	body, err := fetch(ctx, target, 20*time.Second)
+	if err != nil {
+		return nil, err
+	}
+
+	var fc struct {
+		Features []gdacsFeature `json:"features"`
+	}
+	if err := json.Unmarshal(body, &fc); err != nil {
+		return nil, fmt.Errorf("gdacs: unexpected payload")
+	}
+
+	out := make([]alert, 0, len(fc.Features))
+	for _, f := range fc.Features {
+		p := f.Properties
+		if strings.TrimSpace(p.EventName) == "" {
+			continue
+		}
+		lat, lon := 0.0, 0.0
+		if p.Latitude != nil {
+			lat = *p.Latitude
+		}
+		if p.Longitude != nil {
+			lon = *p.Longitude
+		}
+		if lat == 0 && lon == 0 && len(f.Geometry.Coordinates) == 2 {
+			lon, lat = f.Geometry.Coordinates[0], f.Geometry.Coordinates[1]
+		}
+		label := gdacsTypeLabel[p.EventType]
+		if label == "" {
+			label = p.EventType
+		}
+		out = append(out, alert{
+			ID:      fmt.Sprintf("%s%d", p.EventType, p.EventID),
+			Name:    p.EventName,
+			Type:    label,
+			Alert:   p.AlertLevel,
+			Country: p.Country,
+			From:    p.FromDate,
+			To:      p.ToDate,
+			Lat:     lat,
+			Lon:     lon,
+			URL:     p.URL.Report,
+		})
+	}
+	return out, nil
+}
+
+type eonetEvent struct {
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Categories []struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	} `json:"categories"`
+	Sources []struct {
+		ID  string `json:"id"`
+		URL string `json:"url"`
+	} `json:"sources"`
+	Geometry []struct {
+		Date        string          `json:"date"`
+		Type        string          `json:"type"`
+		Coordinates json.RawMessage `json:"coordinates"`
+	} `json:"geometry"`
+}
+
+func eonetAlerts(ctx context.Context) ([]alert, error) {
+	target := "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=20"
+	body, err := fetch(ctx, target, 12*time.Second)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp struct {
+		Events []eonetEvent `json:"events"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("eonet: unexpected payload")
+	}
+
+	out := make([]alert, 0, len(resp.Events))
+	for _, e := range resp.Events {
+		if len(e.Geometry) == 0 || strings.TrimSpace(e.Title) == "" {
+			continue
+		}
+		// Use the most recent geometry entry that yields a point.
+		var lat, lon float64
+		var when string
+		ok := false
+		for i := len(e.Geometry) - 1; i >= 0; i-- {
+			if la, lo, found := firstPoint(e.Geometry[i].Coordinates); found {
+				lat, lon, when, ok = la, lo, e.Geometry[i].Date, true
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+
+		label := "Natural event"
+		if len(e.Categories) > 0 && e.Categories[0].Title != "" {
+			label = e.Categories[0].Title
+		}
+		link := ""
+		if len(e.Sources) > 0 {
+			link = e.Sources[0].URL
+		}
+		out = append(out, alert{
+			ID:    e.ID,
+			Name:  e.Title,
+			Type:  label,
+			Alert: "Open",
+			From:  when,
+			Lat:   lat,
+			Lon:   lon,
+			URL:   link,
+		})
+	}
+	return out, nil
+}
+
+// firstPoint reads the first coordinate of either a GeoJSON Point ([lon,lat])
+// or a Polygon/MultiPolygon ring, and returns it as lat,lon.
+func firstPoint(raw json.RawMessage) (float64, float64, bool) {
+	var point []float64
+	if err := json.Unmarshal(raw, &point); err == nil && len(point) >= 2 {
+		return point[1], point[0], true
+	}
+	var polygon [][][]float64
+	if err := json.Unmarshal(raw, &polygon); err == nil && len(polygon) > 0 && len(polygon[0]) > 0 && len(polygon[0][0]) >= 2 {
+		return polygon[0][0][1], polygon[0][0][0], true
+	}
+	return 0, 0, false
+}
+
+/* -------------------------------------------------------------- targeting */
+
+// timeoutFor gives the slowest upstream the room it needs.
 func timeoutFor(feed string) time.Duration {
-	if feed == "gdacs" {
-		return 20 * time.Second
+	if feed == "alerts" {
+		return 24 * time.Second
 	}
 	return 7 * time.Second
 }
@@ -163,12 +405,6 @@ func buildTarget(feed string, lat, lon float64, q url.Values) (string, int, erro
 	case "earthquakes", "quakes":
 		return "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson", 120, nil
 
-	case "gdacs":
-		now := time.Now().UTC()
-		return fmt.Sprintf(
-			"https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromDate=%s&toDate=%s&alertlevel=Orange;Red&eventlist=FL,TC,EQ,WF&limit=40",
-			now.AddDate(0, 0, -45).Format("2006-01-02"), now.Format("2006-01-02")), 900, nil
-
 	case "route":
 		from, to, err := routePoints(q)
 		if err != nil {
@@ -192,7 +428,7 @@ func buildTarget(feed string, lat, lon float64, q url.Values) (string, int, erro
 			from[1], from[0], midLon, midLat, to[1], to[0]), 0, nil
 
 	default:
-		return "", 0, fmt.Errorf("unknown feed; use weather, flood, air, quakes, gdacs, route, or detour")
+		return "", 0, fmt.Errorf("unknown feed; use weather, flood, air, quakes, alerts, route, or detour")
 	}
 }
 
