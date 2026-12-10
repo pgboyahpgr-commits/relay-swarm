@@ -2,6 +2,8 @@
 
 Hackathon MVP for emergency-response logistics coordination. Static dashboard + Go serverless public-data proxy, configured for Vercel.
 
+**Live demo:** https://relay-swarm.vercel.app
+
 ## Run locally
 
 ```sh
