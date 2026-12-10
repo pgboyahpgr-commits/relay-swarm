@@ -9,7 +9,7 @@ let lastMd = '';
 let lastJson = null;
 
 const SOURCES = [
-  ['OpenStreetMap', 'Base tiles', 'osm'],
+  ['OpenStreetMap', 'Base tiles', 'tiles'],
   ['OSRM', 'Road geometry and travel time', 'route'],
   ['Open-Meteo forecast', 'Temperature, wind, rain', 'weather'],
   ['Open-Meteo Flood', 'Modelled river discharge', 'flood'],

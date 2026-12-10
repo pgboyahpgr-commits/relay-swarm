@@ -163,19 +163,19 @@ async function loadAlerts() {
 /* ---------------------------------------------------------------- sources */
 
 const SOURCES = [
-  { name: 'OpenStreetMap tiles', note: 'Base map imagery', state: 'live' },
-  { name: 'OSRM demo server', note: 'Road geometry and travel time', state: 'live' },
-  { name: 'Open-Meteo forecast', note: 'Temperature, wind, rain', state: 'live' },
-  { name: 'Open-Meteo Flood', note: 'Modelled river discharge', state: 'live' },
-  { name: 'Open-Meteo Air Quality', note: 'PM2.5, PM10, EAQI', state: 'live' },
-  { name: 'USGS earthquakes', note: 'Past 24 h, global', state: 'live' },
-  { name: 'GDACS', note: 'Orange / Red disaster alerts', state: 'live' },
+  { name: 'OpenStreetMap tiles', note: 'Base map imagery', key: 'tiles' },
+  { name: 'OSRM demo server', note: 'Road geometry and travel time', key: 'route' },
+  { name: 'Open-Meteo forecast', note: 'Temperature, wind, rain', key: 'weather' },
+  { name: 'Open-Meteo Flood', note: 'Modelled river discharge', key: 'flood' },
+  { name: 'Open-Meteo Air Quality', note: 'PM2.5, PM10, EAQI', key: 'air' },
+  { name: 'USGS earthquakes', note: 'Past 24 h, global', key: 'quakes' },
+  { name: 'GDACS', note: 'Orange / Red disaster alerts', key: 'gdacs' },
 ];
 
 function renderSources() {
   const h = health();
   $('#sourceList').innerHTML = SOURCES.map((src) => {
-    const key = Object.keys(h.detail).find((k) => src.name.toLowerCase().includes(k) || src.note.toLowerCase().includes(k));
+    const key = src.key;
     const entry = key ? h.detail[key] : null;
     const ok = entry ? entry.ok : null;
     const state = ok === false ? 'down' : ok === true ? 'live' : entry ? 'checking' : 'idle';

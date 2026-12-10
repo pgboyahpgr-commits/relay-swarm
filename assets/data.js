@@ -27,6 +27,10 @@ function markFeed(name, ok, source) {
   window.dispatchEvent(new CustomEvent('relay:feeds', { detail: health() }));
 }
 
+export function noteFeed(name, ok, source) {
+  markFeed(name, ok, source);
+}
+
 /** Mark a feed as in flight so the UI can say "checking" instead of "idle". */
 function markPending(name) {
   markFeed(name, null, 'requesting');

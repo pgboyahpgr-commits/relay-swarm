@@ -1,7 +1,7 @@
 /* map.js — Leaflet situational map shared by overview, map and request pages.
    Tiles and route geometry are real; scenario markers are generated. */
 
-import { CENTRE, HUBS, PRIORITY_META } from './data.js';
+import { CENTRE, HUBS, PRIORITY_META, noteFeed } from './data.js';
 
 const TILES = {
   street: {
@@ -32,6 +32,15 @@ export function createMap(host, opts = {}) {
 
   const base = window.L.tileLayer(TILES.street.url, { maxZoom: 19, attribution: TILES.street.attr }).addTo(map);
   const terrain = window.L.tileLayer(TILES.terrain.url, { maxZoom: TILES.terrain.max || 17, attribution: TILES.terrain.attr });
+
+  // The tile endpoint is a live public source like any other: report it.
+  let tilesCounted = false;
+  base.on('load', () => {
+    if (tilesCounted) return;
+    tilesCounted = true;
+    noteFeed('tiles', true, 'direct');
+  });
+  base.on('tileerror', () => noteFeed('tiles', false, 'direct'));
 
   const layers = {
     hubs: window.L.layerGroup().addTo(map),
