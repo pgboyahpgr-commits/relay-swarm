@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Relay — Response Operations</title>
+<meta name="description" content="Relay is a human-led emergency response console for the Krishna basin: live weather, river, seismic and road data, scenario supply checks, and an explicit commander approval gate.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Relay — Emergency Response Operations">
+<meta property="og:description" content="Live public feeds, transparent rule-based coordination and a human approval gate for disaster relief logistics.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="overview">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Command centre</div>
+      <h1>Response overview</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <a class="btn" href="/reports">↗ Sitrep</a>
+      <button class="btn" type="button" data-open-permissions>◉ Permissions</button>
+      <a class="btn primary" href="/agents">＋ Run scenario</a>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <section class="banner">
+      <div class="banner-icon" aria-hidden="true">⌁</div>
+      <div class="banner-copy">
+        <div class="kicker">ACTIVE INCIDENT <span class="chip sim">Simulated exercise</span></div>
+        <h2 id="incidentTitle">Flood response · Krishna basin</h2>
+        <p id="incidentDesc">Flash flooding reported near Vijayawada. Prioritising medical aid and potable water across six request sites.</p>
+      </div>
+      <div class="banner-meta">
+        <div><small>SEVERITY</small><b>HIGH</b></div>
+        <div><small>SCENARIO</small><b id="bannerScenario">Flood</b></div>
+        <div><small>LAST UPDATE</small><b id="bannerUpdated">just now</b></div>
+      </div>
+    </section>
+
+    <section class="watch" aria-live="polite">
+      <span class="ico" aria-hidden="true">◉</span>
+      <div>
+        <b>Live hazard watch</b>
+        <span class="sub" id="watchText">Reading GDACS, USGS, Open-Meteo river and weather feeds…</span>
+      </div>
+      <span class="src" id="watchSrc">GDACS · USGS · OPEN-METEO</span>
+      <span id="watchStatus" class="pill mute">CONNECTING</span>
+      <button class="btn sm ghost" type="button" id="refreshFeeds">Refresh feeds ↻</button>
+    </section>
+
+    <section class="stats" id="statGrid" aria-label="Key figures"></section>
+
+    <div class="grid g-2-1">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="kicker">SITUATIONAL AWARENESS</div>
+            <h2>Operations map · Andhra Pradesh</h2>
+          </div>
+          <div class="filters" style="margin-left:auto">
+            <span class="chip live" id="mapProv">Live tiles</span>
+            <a class="btn sm" href="/map">Open full map ↗</a>
+          </div>
+        </div>
+        <div class="map-shell map-tall">
+          <div id="mapHost"></div>
+          <div class="map-overlay map-layers">
+            <button type="button" data-style="street" aria-pressed="true">Street</button>
+            <button type="button" data-style="terrain" aria-pressed="false">Terrain</button>
+          </div>
+          <div class="map-overlay map-legend">
+            <span><i style="background:#2c7a58"></i> Staging hub</span>
+            <span><i class="route"></i> OSRM route</span>
+            <span><i class="zone"></i> Scenario zone</span>
+            <span><i style="background:#d9a54a"></i> USGS quake</span>
+            <span><i style="background:#bf5347"></i> GDACS alert</span>
+          </div>
+          <div class="map-overlay map-credit" id="mapCredit">OSM · OSRM · USGS · GDACS</div>
+        </div>
+        <div class="map-strip">
+          <span><i class="live-dot" id="routeDot"></i> Road routing <b id="routeSource">OSRM</b></span>
+          <span class="sep"></span>
+          <span>Weather <b id="weatherTemp">—</b></span>
+          <span class="sep"></span>
+          <span>River <b id="riverNow">—</b></span>
+          <span class="sep"></span>
+          <span>Est. ETA <b id="eta">—</b></span>
+          <span class="sub" id="routeNote">Calculating route from Guntur depot…</span>
+        </div>
+      </section>
+
+      <aside class="grid" style="gap:16px;align-content:start">
+        <section class="panel">
+          <div class="panel-head compact">
+            <div>
+              <div class="kicker">COORDINATION · RULE-BASED</div>
+              <h2>Response agents</h2>
+            </div>
+            <span class="pill mute" id="agentStatus" style="margin-left:auto"><i></i> standing by</span>
+          </div>
+          <div class="agent-list" id="agentList"></div>
+          <div class="panel-body" style="border-top:1px solid var(--line-soft)">
+            <div class="kicker">DECISION RATIONALE</div>
+            <p class="sub" id="rationale">Run the flood exercise to receive a transparent, step-by-step plan. Route estimates are closure-unaware and not safety-certified.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head compact">
+            <div>
+              <div class="kicker">INVENTORY <span class="chip sim">Simulated</span></div>
+              <h2>Stock at 3 hubs</h2>
+            </div>
+            <a class="btn sm ghost" href="/supplies">All ↗</a>
+          </div>
+          <div class="panel-body flush" id="supplyList"></div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="grid g-1-1">
+      <section class="panel">
+        <div class="panel-head compact">
+          <div>
+            <div class="kicker">PRIORITY QUEUE <span class="chip sim">Scenario</span></div>
+            <h2>Relief requests</h2>
+          </div>
+          <a class="btn sm ghost" href="/requests" style="margin-left:auto">View all →</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Destination</th><th>Need</th><th>Priority</th><th>Status</th></tr></thead>
+            <tbody id="reqBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head compact">
+          <div>
+            <div class="kicker">AUDIT TRAIL</div>
+            <h2>Recent activity</h2>
+          </div>
+          <span class="chip plain" style="margin-left:auto">This session</span>
+        </div>
+        <div class="feed" data-feed></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script type="module" src="/assets/pages/overview.js"></script>
+</body>
+</html>
