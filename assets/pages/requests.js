@@ -3,24 +3,23 @@
 import { $, $$, state, save, log, toast, openModal, nf, stampIST } from '../core.js';
 import { HUBS, PRIORITY_META, ITEM_META, requestPlan, route } from '../data.js';
 import { pill, meter, stat } from '../ui.js';
-
-/* scenario need model: units per person served */
-const PER_PERSON = { water: 2, kits: 0.04, food: 0.5, shelter: 0.12, power: 0.02 };
-/* reserve policy mirrors the Go engine: never take a line below 15% of par */
-const RESERVE = 0.15;
+import { planForRequest, needQty as needFor, usableStock } from '../alloc.js';
 
 const s = state();
 let sort = 'priority';
 let selected = null;
 let plan = null;
 
-const needQty = (r, item) => Math.max(1, Math.ceil(r.people * (PER_PERSON[item] || 0.05)));
+const needQty = (r, item) => needFor(r.people, item);
 const line = (id) => s.stock.find((x) => x.id === id);
 
 function coverage(r) {
   const parts = r.needs.map((n) => {
     const need = needQty(r, n);
-    const have = line(n)?.qty ?? 0;
+    const lineItem = line(n);
+    // Coverage is measured against drawable stock, not raw on-hand, so this
+    // column agrees with what the engine will actually allocate.
+    const have = Math.floor(usableStock(lineItem?.qty ?? 0, lineItem?.par ?? 0));
     return { item: n, need, have, ratio: Math.min(1, have / need) };
   });
   const ratio = parts.reduce((a, p) => a + p.ratio, 0) / parts.length;
@@ -135,38 +134,15 @@ function renderDetail() {
 /* --------------------------------------------- engine (API + local mirror) */
 
 function localPlan(r) {
-  const order = ['kits', 'water', 'food', 'shelter', 'power'];
-  const cap = { critical: 1, high: 0.9, medium: 0.7, low: 0.5 }[r.priority] ?? 0.7;
-  const items = [...r.needs].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-  const decision_log = [
-    `Priority "${r.priority}" applies a ${Math.round(cap * 100)}% allocation ceiling before stock is considered.`,
-    `Needs are evaluated in protection order: ${order.join(' → ')}.`,
-  ];
-  const allocation = [];
-  const risks = [];
-  items.forEach((id) => {
-    const stock = line(id);
-    const requested = needQty(r, id);
-    if (!stock) {
-      allocation.push({ item: id, requested, allocated: 0, capped: true });
-      risks.push(`No stock record for ${id}; nothing allocated.`);
-      return;
-    }
-    const usable = Math.max(0, stock.qty - stock.par * RESERVE);
-    const target = Math.floor(requested * cap);
-    const allocated = Math.max(0, Math.min(target, usable));
-    allocation.push({ item: id, requested, allocated, capped: allocated < requested });
-    decision_log.push(`${ITEM_META[id]?.name || id}: asked ${nf(requested)}, usable ${nf(Math.floor(usable))}, allocated ${nf(allocated)}${allocated < target ? ' (stock-limited)' : ''}.`);
-    if (allocated < requested) risks.push(`Shortfall on ${ITEM_META[id]?.name || id}: ${nf(requested - allocated)} ${ITEM_META[id]?.unit || ''} unmet.`);
+  const result = planForRequest({
+    priority: r.priority,
+    people: r.people,
+    needs: r.needs,
+    stockOf: line,
+    meta: (id) => ITEM_META[id] || {},
+    fmt: nf,
   });
-  return {
-    engine: 'local',
-    at: stampIST(),
-    allocation,
-    decision_log,
-    risks,
-    notice: 'Deterministic allocation; validate field conditions and approve with a human commander.',
-  };
+  return { ...result, at: stampIST() };
 }
 
 async function buildPlan() {

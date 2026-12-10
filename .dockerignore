@@ -1,0 +1,11 @@
+.git
+.vercel
+.env*
+uploads
+*.pdf
+*.pptx
+node_modules
+*.md
+!README.md
+Dockerfile
+.dockerignore

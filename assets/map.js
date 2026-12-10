@@ -7,15 +7,19 @@ const TILES = {
   street: {
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     attr: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    // Retina screens get native-resolution tiles by requesting one zoom level
+    // deeper than the view. OSM serves to z19, so the view caps at 18.
+    max: 18,
   },
   terrain: {
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
     attr: '© <a href="https://opentopomap.org">OpenTopoMap</a> · © OpenStreetMap contributors',
-    max: 17,
+    // OpenTopoMap serves to z17, so the view caps at 16 under retina.
+    max: 16,
   },
 };
 
-const pin = (html, cls = '') => window.L.divIcon({ className: cls, html, iconSize: [26, 26], iconAnchor: [13, 13] });
+const pin = (html, cls = '') => window.L.divIcon({ className: cls, html, iconSize: [30, 30], iconAnchor: [15, 15] });
 
 export function createMap(host, opts = {}) {
   if (!window.L || !host) return null;
@@ -30,8 +34,12 @@ export function createMap(host, opts = {}) {
 
   window.L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  const base = window.L.tileLayer(TILES.street.url, { maxZoom: 19, attribution: TILES.street.attr }).addTo(map);
-  const terrain = window.L.tileLayer(TILES.terrain.url, { maxZoom: TILES.terrain.max || 17, attribution: TILES.terrain.attr });
+  const base = window.L.tileLayer(TILES.street.url, {
+    maxZoom: TILES.street.max, detectRetina: true, attribution: TILES.street.attr,
+  }).addTo(map);
+  const terrain = window.L.tileLayer(TILES.terrain.url, {
+    maxZoom: TILES.terrain.max, detectRetina: true, attribution: TILES.terrain.attr,
+  });
 
   // The tile endpoint is a live public source like any other: report it.
   let tilesCounted = false;
@@ -98,12 +106,17 @@ export function createMap(host, opts = {}) {
 
     drawTrucks(list) {
       layers.trucks.clearLayers();
+      // Vehicles are drawn as decoration: 22 overlapping pins cannot all be
+      // focusable targets, and screen-reader users get the full, labelled
+      // roster in the fleet table instead.
       list.filter((v) => v.status !== 'offline').forEach((v) => {
         window.L.marker(v.ll, {
           icon: pin('<span class="truck-pin">↗</span>'),
           title: `${v.id} · ${v.type}`,
+          interactive: false,
+          keyboard: false,
           opacity: v.status === 'maintenance' ? 0.45 : 1,
-        }).bindPopup(`<b>${v.id} · ${v.type}</b>${v.driver} · ${v.status}<br>Payload ${v.payload}/${v.capacity} ${v.unit}<br><em>Simulated fleet · no live GPS</em>`).addTo(layers.trucks);
+        }).addTo(layers.trucks);
       });
     },
 

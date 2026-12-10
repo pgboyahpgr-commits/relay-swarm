@@ -3,21 +3,21 @@
 import { $, $$, state, log, toast, openModal, nf, stampIST } from '../core.js';
 import { CENTRE, HUBS, PRIORITY_META, ITEM_META, weather, route } from '../data.js';
 import { pill } from '../ui.js';
+import { needQty as needFor, usableStock, RESERVE } from '../alloc.js';
 
 const ROLES = [
   { id: 'weather', icon: '☼', name: 'Weather analyst', rule: 'Open-Meteo current conditions at the response area.' },
   { id: 'inventory', icon: '▤', name: 'Supply coordinator', rule: 'Need model vs stock, minus a 15% reserve floor.' },
   { id: 'routing', icon: '⌁', name: 'Route planner', rule: 'Live OSRM road route from the nearest hub.' },
-  { id: 'equity', icon: '◎', name: 'Equity monitor', rule: 'Ranks sites by people served per unit allocated.' },
+  { id: 'equity', icon: '◎', name: 'Equity monitor', rule: 'Ranks sites by people still uncovered after stock.' },
   { id: 'commander', icon: '⌂', name: 'Commander coordinator', rule: 'Cannot approve. A human must.', hold: true },
 ];
 
-const PER_PERSON = { water: 2, kits: 0.04, food: 0.5, shelter: 0.12, power: 0.02 };
 const s = state();
 let running = false;
 let lastRun = null;
 
-const needQty = (r, item) => Math.max(1, Math.ceil(r.people * (PER_PERSON[item] || 0.05)));
+const needQty = (r, item) => needFor(r.people, item);
 const line = (id) => s.stock.find((x) => x.id === id);
 
 function renderRoster() {
@@ -115,7 +115,7 @@ async function run(kind) {
     const parts = r.needs.map((n) => {
       const need = needQty(r, n);
       const l = line(n);
-      const usable = Math.max(0, (l?.qty ?? 0) - (l?.par ?? 0) * 0.15);
+      const usable = Math.floor(usableStock(l?.qty ?? 0, l?.par ?? 0));
       if (usable < need) shortfalls.push(`${ITEM_META[n]?.name || n} at ${r.site}`);
       return { n, need, usable };
     });
@@ -127,7 +127,7 @@ async function run(kind) {
     text: shortfalls.length
       ? `${shortfalls.length} shortfall${shortfalls.length === 1 ? '' : 's'} after reserve: ${shortfalls.slice(0, 4).join('; ')}${shortfalls.length > 4 ? '…' : ''}`
       : 'Every open request can be met from on-hand stock above the 15% reserve floor.',
-    meta: `${s.stock.length} STOCK LINES · RESERVE 15%`,
+    meta: `${s.stock.length} STOCK LINES · RESERVE ${Math.round(RESERVE * 100)}%`,
   });
   agentState('inventory', shortfalls.length ? 'Short' : 'Done', shortfalls.length ? 'warn' : 'ok');
   rationale.push(shortfalls.length ? `Stock cannot cover everything: ${shortfalls.length} line/site pairs fall short, so allocation is capped and the shortfall is stated rather than hidden.` : 'Stock covers every open request after the reserve floor, so allocation is a distribution question rather than a scarcity one.');

@@ -151,7 +151,7 @@ function renderRail() {
     </nav>
     <div class="rail-foot">
       <a class="rail-link" href="/about" data-nav="about"${current === 'about' ? ' aria-current="page"' : ''} aria-label="Data and limitations">${svg('about')}<span class="tip">Data &amp; limitations</span></a>
-      <button class="rail-user" type="button" data-user aria-label="Commander profile">AM</button>
+      <button class="rail-user" type="button" data-user aria-label="AM — commander profile">AM</button>
     </div>`;
   host.querySelector('[data-user]')?.addEventListener('click', () => {
     openModal({

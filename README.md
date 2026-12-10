@@ -68,21 +68,64 @@ If the function is unreachable, the client shows a local copy of the same rules 
 
 ## Run locally
 
+The same tree runs three ways. Pick one.
+
+**1 · Static only** (front end, no Go functions):
+
 ```sh
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. Without the Go functions the browser falls back to calling the public APIs directly, and the planning endpoint falls back to the labelled local rule copy. For the full stack, use `npx vercel dev`.
+Open `http://localhost:8000`. Feeds fall back to calling the public APIs directly and the planning endpoint falls back to the labelled local rule copy.
+
+**2 · Single binary** (how it runs on Cloud Run):
+
+```sh
+go run ./cmd/relay          # http://localhost:8080
+```
+
+Serves the eight pages on clean URLs, `/api/live`, `/api/dispatch`, `/healthz`,
+and the static assets, with the same security headers as `vercel.json`.
+
+**3 · Container** (the Cloud Run image):
+
+```sh
+docker build -t relay .
+docker run -p 8080:8080 relay
+```
+
+## Deploy to Cloud Run
+
+The Dockerfile builds one static binary into a distroless image. From the repo root:
+
+```sh
+gcloud run deploy relay \
+  --source . \
+  --region asia-south1 \
+  --allow-unauthenticated \
+  --port 8080 \
+  --memory 256Mi \
+  --cpu 1 \
+  --max-instances 4
+```
+
+No secrets or environment variables are required: every upstream feed is keyless.
+`--allow-unauthenticated` is required, because the judges must be able to open the
+URL without signing in.
 
 ## Checks
 
 ```sh
-gofmt -l -w api/dispatch.go api/dispatch_test.go api/live/index.go api/live/index_test.go
 go vet ./...
-go test ./...
+go test ./...            # allocation engine, feeds, Cloud Run router
+node --test assets/alloc.test.mjs   # local allocation mirror
 ```
 
-Both packages pass. Tests cover allocation ceilings, the reserve floor, duplicate needs, unknown items, validation, JSON strictness, determinism, the feed allow-list, coordinate bounds and method handling.
+All suites pass. Go tests cover allocation ceilings, the reserve floor, duplicate
+needs, unknown items, validation, JSON strictness, determinism, the feed
+allow-list, coordinate bounds, method handling, alert normalisation, page
+routing, 404s, cache headers and security headers. The JS suite pins the local
+mirror to the same documented rules so the fallback cannot drift from the engine.
 
 ## Honest limits
 
