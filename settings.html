@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10365a">
+<title>Settings — Relay</title>
+<meta name="description" content="Relay settings: bring your own Gemini key, choose a theme, inspect live data sources and reset the exercise.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2310365a'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2337d5a3' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="settings">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Settings</div>
+      <h1>Workspace settings</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <a class="btn" href="/agents">Response agents</a>
+      <button class="btn danger" type="button" id="resetAll">Reset exercise</button>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="kicker">AI ASSISTANT <span class="ai-badge off" data-ai-state>Rules only</span></div>
+          <h2>Bring your own key</h2>
+        </div>
+        <span class="pill mute" id="aiPill" style="margin-left:auto">Not configured</span>
+      </div>
+
+      <div class="panel-body ai-card">
+        <p class="sub" style="max-width:74ch">
+          The five response agents can reason with Gemini instead of fixed rules. Nothing is required:
+          without a key every agent still runs on the deterministic rule engine and says so.
+        </p>
+
+        <div class="summary-box" style="margin:0">
+          <div class="summary-row"><span>Where the key is stored</span><b>This browser only (localStorage)</b></div>
+          <div class="summary-row"><span>Where it is sent</span><b>Google, directly from this page</b></div>
+          <div class="summary-row"><span>Relay's servers</span><b>Never see the key</b></div>
+        </div>
+
+        <div class="grid g-2" style="gap:12px">
+          <div class="field">
+            <label for="aiKey">API key</label>
+            <input id="aiKey" type="password" autocomplete="off" spellcheck="false"
+                   placeholder="AIza…" aria-describedby="aiKeyHelp">
+            <span class="tiny" id="aiKeyHelp">Get one at
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>.
+              Free tier is enough for this console.</span>
+          </div>
+          <div class="field">
+            <label for="aiModel">Model</label>
+            <select id="aiModel" aria-describedby="aiModelHelp">
+              <option value="gemini-2.0-flash">gemini-2.0-flash (default)</option>
+            </select>
+            <span class="tiny" id="aiModelHelp">Press “Test &amp; save” to list the models your key can actually use.</span>
+          </div>
+        </div>
+
+        <div class="ai-row">
+          <button class="btn primary" type="button" id="aiSave">Test &amp; save</button>
+          <button class="btn" type="button" id="aiTest">Test only</button>
+          <button class="btn ghost" type="button" id="aiForget" hidden>Forget key</button>
+          <span class="key-hint" id="aiHint"></span>
+        </div>
+
+        <div id="aiResult" class="tiny" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <div class="grid g-2">
+      <section class="panel">
+        <div class="panel-head compact">
+          <div><div class="kicker">APPEARANCE</div><h2>Theme</h2></div>
+        </div>
+        <div class="panel-body">
+          <div class="seg" role="group" aria-label="Theme">
+            <button type="button" data-theme="light" aria-pressed="false">Light</button>
+            <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+            <button type="button" data-theme="system" aria-pressed="false">System</button>
+          </div>
+          <p class="tiny" style="margin-top:10px">Stored in this browser. Dark mode is a full token inversion, not a filter.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head compact">
+          <div><div class="kicker">WORKSPACE</div><h2>Exercise state</h2></div>
+        </div>
+        <div class="panel-body">
+          <div class="grid" style="gap:8px" id="ledger"></div>
+          <p class="tiny" style="margin-top:10px">Stock, request statuses, assignments and the audit trail live in
+            <code>relay.ops.v3</code> in this browser. Clearing site data resets everything.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head compact">
+        <div><div class="kicker">SOURCES</div><h2>Live data and its state</h2></div>
+        <span class="chip live" style="margin-left:auto">No keys required</span>
+      </div>
+      <div class="feed" id="sourceList"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head compact">
+        <div><div class="kicker">BOUNDARIES</div><h2>What the assistant may not do</h2></div>
+      </div>
+      <div class="panel-body prose">
+        <ul>
+          <li><b>It cannot approve anything.</b> Dispatch approval is a human action behind a modal, always.</li>
+          <li><b>It cannot invent data.</b> Each agent is handed grounded JSON and told to report gaps, not fill them.</li>
+          <li><b>It cannot change the allocation rules.</b> Ceilings, the reserve floor and protection order are code.</li>
+          <li><b>It fails loudly.</b> A refused key, a quota error or a malformed reply falls back to the rule engine and the step says which engine answered.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+<script type="module" src="/assets/pages/settings.js"></script>
+</body>
+</html>

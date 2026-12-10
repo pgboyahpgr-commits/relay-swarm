@@ -29,6 +29,7 @@ func TestEveryPageIsServed(t *testing.T) {
 		"/agents":   "Response agents",
 		"/reports":  "Situation reports",
 		"/about":    "Data &amp; limitations",
+		"/settings": "Workspace settings",
 	}
 	for path, want := range cases {
 		rec := get(t, path)

@@ -29,6 +29,7 @@ var pages = map[string]string{
 	"/agents":   "agents.html",
 	"/reports":  "reports.html",
 	"/about":    "about.html",
+	"/settings": "settings.html",
 }
 
 func main() {

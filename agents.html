@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a120f">
+<meta name="theme-color" content="#10365a">
 <title>Response agents — Relay</title>
-<meta name="description" content="Transparent, rule-based coordination for the Krishna basin exercise: weather, inventory, routing and equity steps you can read, with a human commander holding the approval gate.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Five specialist response agents coordinated over live feeds for the Krishna basin exercise, with a human commander holding the approval gate.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2310365a'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2337d5a3' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body data-page="agents">
@@ -20,8 +20,9 @@
     </div>
     <div class="top-actions">
       <span class="clock" data-clock></span>
-      <button class="btn" type="button" data-open-permissions>◉ Permissions</button>
-      <a class="btn" href="/requests">Dispatch queue →</a>
+      <span class="ai-badge off" data-ai-state>Rules only</span>
+      <a class="btn" href="/settings">AI settings</a>
+      <a class="btn primary" href="/requests">Dispatch queue →</a>
     </div>
   </header>
 
@@ -29,15 +30,28 @@
     <div class="banner">
       <div class="banner-icon" aria-hidden="true">⌁</div>
       <div class="banner-copy">
-        <div class="kicker">SCENARIO RUNNER <span class="chip sim">Deterministic, not an LLM swarm</span></div>
+        <div class="kicker">SCENARIO RUNNER <span class="chip sim">5 specialist roles</span></div>
         <h2 id="runTitle">Flood escalation · Krishna basin</h2>
-        <p id="runDesc">Five roles run in a fixed order. Each one can be read and challenged. The commander role cannot approve anything — that stays with you.</p>
+        <p id="runDesc">Five roles run in a fixed order over live feeds. Each step names the engine that produced it. No agent can approve anything — that stays with you.</p>
       </div>
       <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap">
         <button class="btn" type="button" id="floodBtn">Run flood exercise</button>
         <button class="btn" type="button" id="bridgeBtn">Bridge outage</button>
       </div>
     </div>
+
+    <section class="watch">
+      <span class="ico" aria-hidden="true">◈</span>
+      <div>
+        <b>Reasoning engine</b>
+        <span class="sub" id="engineNote">Checking for a key…</span>
+      </div>
+      <div class="seg" role="group" aria-label="Reasoning engine" id="engineSeg" style="margin-left:auto">
+        <button type="button" data-engine="auto" aria-pressed="true">Auto</button>
+        <button type="button" data-engine="rules" aria-pressed="false">Rules only</button>
+      </div>
+      <a class="btn sm ghost" href="/settings">Add a key</a>
+    </section>
 
     <div class="grid g-2-1">
       <section class="panel">
@@ -48,30 +62,28 @@
           </div>
           <span class="pill mute" id="runState" style="margin-left:auto"><i></i> idle</span>
         </div>
-        <div class="agent-run" id="runLog"></div>
-        <div class="panel-body" style="border-top:1px solid var(--line-soft);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <div class="agent-run" id="runLog" style="padding:16px"></div>
+        <div class="panel-body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <span class="tiny" id="runSummary">Nothing has run yet in this session.</span>
           <button class="btn primary sm" type="button" id="approveTop" style="margin-left:auto" disabled>Review for approval →</button>
         </div>
       </section>
 
-      <aside class="grid" style="gap:16px;align-content:start">
+      <aside class="grid" style="gap:14px;align-content:start">
         <section class="panel">
           <div class="panel-head compact"><div><div class="kicker">ROLES</div><h2>The five agents</h2></div></div>
           <div class="agent-list" id="roster"></div>
         </section>
         <section class="panel">
-          <div class="panel-head compact"><div><div class="kicker">RULES, NOT A MODEL</div><h2>What actually runs</h2></div></div>
-          <div class="panel-body prose" style="display:grid;gap:9px">
-            <p style="font-size:12.5px">No language model, no external agent framework, no hidden prompt. The steps are plain functions over the request queue and live feeds:</p>
-            <ul style="font-size:12.5px">
-              <li><b>Weather</b> — reads Open-Meteo current conditions; raises a flag above 2 mm rain or 40 km/h gusts.</li>
-              <li><b>Inventory</b> — compares each open request's need model against on-hand stock minus a 15% reserve.</li>
-              <li><b>Routing</b> — asks OSRM for a real road route from the nearest hub.</li>
-              <li><b>Equity</b> — ranks sites by people served per unit allocated.</li>
-              <li><b>Commander</b> — holds. Always.</li>
+          <div class="panel-head compact"><div><div class="kicker">HOW IT THINKS</div><h2>Two engines, one contract</h2></div></div>
+          <div class="panel-body prose">
+            <ul>
+              <li><b>Arithmetic is always code.</b> Need model, ceilings, the 15% reserve floor and protection order never come from a model.</li>
+              <li><b>Judgement can be a model.</b> With your key, each agent also gets grounded JSON and returns a flag, severity or ranking note.</li>
+              <li><b>Fallback is automatic.</b> No key, refused key, quota or malformed reply — the rule engine answers and the step says so.</li>
+              <li><b>Approval is not available to either engine.</b></li>
             </ul>
-            <p class="tiny">Determinism is a feature: same inputs, same plan, every time. Before any operational use this would need verified closures, field confirmation and a real dispatch integration.</p>
+            <p class="tiny">Same inputs, same arithmetic, every run. Only the wording and judgement can differ.</p>
           </div>
         </section>
       </aside>
@@ -79,7 +91,7 @@
 
     <section class="panel">
       <div class="panel-head compact"><div><div class="kicker">DECISION RATIONALE</div><h2>Why the plan looks like this</h2></div></div>
-      <div class="panel-body prose" id="rationale"><p>Run an exercise to generate the rationale. The short version: protect life first, cap allocation to what exists, then rank by people served per unit.</p></div>
+      <div class="panel-body prose" id="rationale"><p>Run an exercise to generate the rationale. The short version: protect life first, cap allocation to what exists, then rank by people still uncovered.</p></div>
     </section>
   </main>
 
