@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Data &amp; limitations — Relay</title>
+<meta name="description" content="Exactly what Relay reads live, what it simulates, how the allocation engine works, and the limitations a real emergency response would have to close.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="about">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Data &amp; limitations</div>
+      <h1>What is live, what is not</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <button class="btn" type="button" data-open-permissions>◉ Browser permissions</button>
+      <button class="btn danger" type="button" id="resetAll">↺ Reset demo data</button>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <section class="banner">
+      <div class="banner-icon" aria-hidden="true">◎</div>
+      <div class="banner-copy">
+        <div class="kicker">HONESTY IS A FEATURE</div>
+        <h2>Every number on this console says where it came from</h2>
+        <p>Relay separates live public data from a deterministic exercise. Nothing is dressed up as an operational picture it cannot support.</p>
+      </div>
+      <div class="banner-meta">
+        <div><small>LIVE SOURCES</small><b>7 public feeds</b></div>
+        <div><small>APPROVAL</small><b>Human only</b></div>
+      </div>
+    </section>
+
+    <div class="grid g-2">
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">REAL</div><h2>Live, best-effort</h2></div><span class="chip live">Live</span></div>
+        <div class="panel-body prose">
+          <ul>
+            <li><b>OpenStreetMap tiles</b> — street and terrain base imagery, with attribution.</li>
+            <li><b>OSRM demo server</b> — real road geometry, distance and travel time between any selected points.</li>
+            <li><b>Open-Meteo forecast</b> — temperature, humidity, rain, wind and gusts at the response area and each hub.</li>
+            <li><b>Open-Meteo Flood API</b> — modelled river discharge for the Krishna basin, five-day window.</li>
+            <li><b>Open-Meteo Air Quality</b> — PM2.5, PM10 and European AQI for field teams.</li>
+            <li><b>USGS</b> — global earthquakes from the past 24 hours, filtered by distance.</li>
+            <li><b>GDACS</b> — Orange and Red global disaster alerts, including tropical cyclones in the Bay of Bengal.</li>
+          </ul>
+          <p>All of these are fetched through a Go function with a fixed allow-list, a 7-second deadline and a 2 MB response cap. The browser never chooses an upstream host.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">EXERCISE</div><h2>Simulated, and labelled</h2></div><span class="chip sim">Exercise</span></div>
+        <div class="panel-body prose">
+          <ul>
+            <li><b>The incident</b> — the flood escalation and the bridge outage are injections, not live reports.</li>
+            <li><b>Request sites and headcounts</b> — six deterministic places around the basin with scenario populations.</li>
+            <li><b>Inventory</b> — opening stock is a fixed baseline; your movements persist in this browser only.</li>
+            <li><b>Fleet</b> — 22 vehicles, drivers, fuel and positions generated from a fixed seed. No GPS or telematics.</li>
+            <li><b>Dispatch</b> — approval deducts exercise stock and writes an audit line. No vehicle moves.</li>
+            <li><b>Coordination</b> — five rule-based roles in plain JavaScript. No language model, no agent framework.</li>
+          </ul>
+          <p>The seed is fixed, so the same exercise produces the same fleet every time. That is intentional: a judge, or you, can re-run it and see identical inputs.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head compact"><div><div class="kicker">ARCHITECTURE</div><h2>How the pieces fit</h2></div></div>
+      <div class="panel-body prose">
+        <p>A static multipage front end with no framework and no build step, plus two Go serverless functions on Vercel.</p>
+        <table style="margin:10px 0">
+          <thead><tr><th>Path</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td><code>/</code> · <code>/map</code> · <code>/requests</code> · <code>/fleet</code> · <code>/supplies</code> · <code>/agents</code> · <code>/reports</code></td><td>Console pages, sharing one design system and one state layer</td></tr>
+            <tr><td><code>GET /api/live?feed=…</code></td><td>Allow-listed public-data proxy: <code>weather</code>, <code>flood</code>, <code>air</code>, <code>quakes</code>, <code>gdacs</code>, <code>route</code>, <code>detour</code></td></tr>
+            <tr><td><code>POST /api/dispatch</code></td><td>Deterministic allocation engine with a written decision log</td></tr>
+            <tr><td><code>assets/*.js</code></td><td>ES modules: shell, state, feeds, map, and one module per page</td></tr>
+          </tbody>
+        </table>
+        <h3>The allocation rule, exactly</h3>
+        <ol>
+          <li>Apply a priority ceiling: critical 100%, high 90%, medium 70%, low 50%.</li>
+          <li>Evaluate needs in protection order: medical kits → water → food → shelter → power.</li>
+          <li>Never take a stock line below 15% of its par level — that reserve is untouchable.</li>
+          <li>Allocate the lesser of the ceiling and the usable stock, then state any shortfall explicitly.</li>
+        </ol>
+        <p>Same inputs, same output, every time. You can re-run it and read the log.</p>
+      </div>
+    </section>
+
+    <div class="grid g-2">
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">HONEST LIMITS</div><h2>What this cannot do</h2></div><span class="chip warn">Read this</span></div>
+        <div class="panel-body prose">
+          <ul>
+            <li><b>OSRM is closure-aware of nothing.</b> A route estimate is not a guarantee of passable road.</li>
+            <li><b>River discharge is modelled</b>, not an official flood warning from a water authority.</li>
+            <li><b>No alert is not safety.</b> GDACS and USGS are global feeds; absence proves nothing locally.</li>
+            <li><b>No real integrations.</b> No SMS gateway, AIS, telematics, warehouse, hospital or finance system.</li>
+            <li><b>No persistence beyond this browser.</b> Clearing site data resets the exercise.</li>
+            <li><b>Not a decision-maker.</b> A human commander authorises every dispatch, deliberately.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">YOUR DATA</div><h2>What is stored on this device</h2></div></div>
+        <div class="panel-body prose">
+          <p>The exercise ledger — stock quantities, request statuses, fleet assignments and the audit trail — is kept in this browser’s <code>localStorage</code> under <code>relay.ops.v3</code>. Nothing is sent to a server.</p>
+          <p>Device location, if you opt in, stays in page memory and is never transmitted or saved. Desktop alerts are opt-in and can be revoked in browser site settings.</p>
+          <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px">
+            <button class="btn" type="button" data-open-permissions>Open permissions centre</button>
+            <a class="btn ghost" href="/reports">Generate a sitrep</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head compact"><div><div class="kicker">BUILT FOR</div><h2>Autonomous emergency response &amp; supply-chain logistics</h2></div></div>
+      <div class="panel-body prose">
+        <p>Relay answers a challenge brief: coordinate essential supply distribution during disasters, monitor weather and vehicle positions, identify available supplies, determine delivery routes, and coordinate relief through specialised agents.</p>
+        <p>It answers it with a deliberate constraint: the agents are transparent rules, the data is labelled by provenance, and the last step is always human. In an emergency, a system that invents confidence is worse than one that admits a gap.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+<script type="module" src="/assets/pages/about.js"></script>
+</body>
+</html>

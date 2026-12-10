@@ -1,8 +1,68 @@
 # Relay — Response Operations
 
-Hackathon MVP for emergency-response logistics coordination. Static dashboard + Go serverless public-data proxy, configured for Vercel.
+A human-led emergency response console for the Krishna basin: live public data, a deterministic allocation engine, and an approval gate a machine cannot open.
 
-**Live demo:** https://relay-swarm.vercel.app
+**Live:** https://relay-swarm.vercel.app
+
+Built for the challenge *"Autonomous Emergency Response & Supply Chain Logistics"* — and deliberately built to say where every number comes from.
+
+---
+
+## Pages
+
+| Route | What it is |
+|---|---|
+| `/` | Command centre — incident banner, live hazard watch, key figures, operations map, agent rail, priority queue, audit feed |
+| `/map` | Situational map — OSM street/terrain tiles, GDACS alerts, USGS earthquakes, river discharge, air quality, real OSRM route planner |
+| `/requests` | Dispatch queue — deterministic allocation, OSRM road route, decision log, commander approval |
+| `/fleet` | 22-vehicle scenario fleet — readiness, payload, fuel, assignment |
+| `/supplies` | Inventory across three hubs — par levels, burn-rate cover, movements, replenishment notes |
+| `/agents` | Scenario runner — five rule-based roles, executed step by step over live feeds |
+| `/reports` | Sitrep generator — markdown and JSON export, feed status, full audit trail |
+| `/about` | Data & limitations — exactly what is live, what is simulated, how the engine works |
+
+Shared design system and shell: `assets/styles.css`, `assets/core.js`. One ES module per page in `assets/pages/`.
+
+## What is live
+
+All keyless public feeds, relayed through a Go function with a fixed allow-list, a 7-second deadline and a 2 MB response cap. The browser picks a feed name and coordinates — never a host.
+
+- **OpenStreetMap** — street and terrain tiles (OpenTopoMap)
+- **OSRM demo server** — real road geometry, distance and travel time
+- **Open-Meteo forecast** — temperature, humidity, rain, wind, gusts
+- **Open-Meteo Flood API** — modelled river discharge, 5-day window
+- **Open-Meteo Air Quality** — PM2.5, PM10, European AQI
+- **USGS** — global earthquakes, past 24 hours
+- **GDACS** — Orange and Red global disaster alerts
+
+If a feed fails, the interface states the failure. It never fills the gap with a guess.
+
+## What is simulated
+
+The incident (flood escalation, bridge outage), request sites, headcounts, inventory, the 22-vehicle fleet, drivers, fuel, delivery status, and the stock figures fed to the allocation engine. Fleet and request data come from a fixed seed, so the exercise reproduces exactly.
+
+Coordination is five deterministic rules in plain JavaScript. There is no language model and no agent framework.
+
+## The allocation rule, exactly
+
+`POST /api/dispatch` — no I/O, pure function of the request body:
+
+1. Apply a priority ceiling: critical 100%, high 90%, medium 70%, low 50%.
+2. Evaluate needs in protection order: medical kits → water → food → shelter → power.
+3. Never draw a stock line below 15% of its par level — that reserve is untouchable.
+4. Allocate the lesser of the ceiling target and usable stock; state every shortfall.
+5. Set `requires_human_approval: true`. The endpoint never dispatches.
+
+Every step is written into `decision_log`, so the plan can be audited or overridden.
+
+If the function is unreachable, the client shows a local copy of the same rules and labels it — it does not fabricate an engine result.
+
+## API
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/live?feed=weather\|flood\|air\|quakes\|gdacs\|route\|detour` | `lat`, `lon` optional; `from`, `to` as `lat,lon` for routing |
+| `POST /api/dispatch` | Deterministic allocation; rejects unknown JSON fields |
 
 ## Run locally
 
@@ -10,40 +70,23 @@ Hackathon MVP for emergency-response logistics coordination. Static dashboard + 
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`. The browser requests `/api/live` first; if running via a plain static server and that route is unavailable, it falls back to the public APIs directly. Offline, the illustrative map stays visible and the interface reports feed failures.
-
-## End-to-end demo flow
-
-1. Live hazard watch checks the **USGS past-hour earthquake feed** around the Krishna response area. Events are signals—not damage assessments. Use **Refresh feeds** to retry.
-2. Show **Open-Meteo** current conditions, **OpenStreetMap** map tiles and a real **OSRM** road-network estimate.
-3. Click **＋ Run scenario**. The flood exercise progresses through four deterministic roles: weather context → inventory check → road route → critical-need ordering.
-4. The plan caps proposed quantities against the on-screen scenario stock. The commander must review and explicitly approve; approval only deducts local demo stock and logs a simulated order.
-5. Click **Bridge outage**. The app queries OSRM alternatives and, if none are returned, requests a real road route via a fixed demo waypoint. That route is only a route-geometry demonstration: the injected outage is not live and the detour is not verified to bypass a real closure. If no route data is available, the app withholds a plan.
-6. Export a situation report and open **Data & limitations**.
-
-## Public feeds and Go functions
-
-- **OpenStreetMap** standard tiles via Leaflet.
-- **OSRM public demo** route and fixed-waypoint detour probe; public service, rate-limited, no closure awareness.
-- **Open-Meteo** current conditions at the response area, no API key.
-- **USGS** past-hour earthquake GeoJSON; map/watch show nearby events, not damage.
-- `api/live/index.go` proxies a strict allow-list (`weather`, `earthquakes`, `route`, `detour`) with timeouts and response limits. It accepts no arbitrary URL.
-- `api/dispatch.go` is a deterministic Go planning endpoint.
-
-## Browser permissions
-
-The **Permissions** centre requests nothing on load. On explicit click, users may enable non-persistent desktop notifications or use one-time geolocation to center the map. Device coordinates stay in page memory and are not sent to Relay's API or saved. The browser's map-tile requests may reveal the viewed area to OpenStreetMap tile servers. Denied permissions cannot be overridden by the website; the UI guides users to browser site settings. Background Web Push is not configured.
+Open `http://localhost:8000`. Without the Go functions the browser falls back to calling the public APIs directly, and the planning endpoint falls back to the labelled local rule copy. For the full stack, use `npx vercel dev`.
 
 ## Checks
 
 ```sh
-gofmt -w api/dispatch.go api/dispatch_test.go api/live/index.go
+gofmt -l -w api/dispatch.go api/dispatch_test.go api/live/index.go api/live/index_test.go
+go vet ./...
 go test ./...
-node --check app.js
 ```
 
-## What is live vs simulated
+Both packages pass. Tests cover allocation ceilings, the reserve floor, duplicate needs, unknown items, validation, JSON strictness, determinism, the feed allow-list, coordinate bounds and method handling.
 
-**Live, best-effort:** base map tiles, public weather observation, generic OSRM route geometry/time, and global USGS seismic feed filtered to the response radius.
+## Honest limits
 
-**Simulated:** flood/bridge incident, fleet GPS and availability, inventory, requests/people counts, agent roles/reasoning, and dispatch. Agent roles currently run transparent deterministic rules in the browser—not an LLM or Eino swarm. No SMS, AIS, live vehicle feed, operational flood warning, field inventory integration, or physical dispatch is connected. OSRM is not a safety router. Require field verification and human command approval.
+- OSRM is not closure-aware and is not a safety router.
+- Open-Meteo river discharge is a model, not an official flood warning.
+- GDACS and USGS are global feeds: no alert is not local safety.
+- No SMS, AIS, telematics, warehouse, hospital or finance integration is connected.
+- State lives in this browser's `localStorage` only.
+- A human commander authorises every dispatch. That is the design, not a gap.

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Response agents — Relay</title>
+<meta name="description" content="Transparent, rule-based coordination for the Krishna basin exercise: weather, inventory, routing and equity steps you can read, with a human commander holding the approval gate.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="agents">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Response agents</div>
+      <h1>Coordination exercise</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <button class="btn" type="button" data-open-permissions>◉ Permissions</button>
+      <a class="btn" href="/requests">Dispatch queue →</a>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <div class="banner">
+      <div class="banner-icon" aria-hidden="true">⌁</div>
+      <div class="banner-copy">
+        <div class="kicker">SCENARIO RUNNER <span class="chip sim">Deterministic, not an LLM swarm</span></div>
+        <h2 id="runTitle">Flood escalation · Krishna basin</h2>
+        <p id="runDesc">Five roles run in a fixed order. Each one can be read and challenged. The commander role cannot approve anything — that stays with you.</p>
+      </div>
+      <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap">
+        <button class="btn" type="button" id="floodBtn">Run flood exercise</button>
+        <button class="btn" type="button" id="bridgeBtn">Bridge outage</button>
+      </div>
+    </div>
+
+    <div class="grid g-2-1">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="kicker">EXECUTION LOG</div>
+            <h2>Step by step</h2>
+          </div>
+          <span class="pill mute" id="runState" style="margin-left:auto"><i></i> idle</span>
+        </div>
+        <div class="agent-run" id="runLog"></div>
+        <div class="panel-body" style="border-top:1px solid var(--line-soft);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <span class="tiny" id="runSummary">Nothing has run yet in this session.</span>
+          <button class="btn primary sm" type="button" id="approveTop" style="margin-left:auto" disabled>Review for approval →</button>
+        </div>
+      </section>
+
+      <aside class="grid" style="gap:16px;align-content:start">
+        <section class="panel">
+          <div class="panel-head compact"><div><div class="kicker">ROLES</div><h2>The five agents</h2></div></div>
+          <div class="agent-list" id="roster"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head compact"><div><div class="kicker">RULES, NOT A MODEL</div><h2>What actually runs</h2></div></div>
+          <div class="panel-body prose" style="display:grid;gap:9px">
+            <p style="font-size:12.5px">No language model, no external agent framework, no hidden prompt. The steps are plain functions over the request queue and live feeds:</p>
+            <ul style="font-size:12.5px">
+              <li><b>Weather</b> — reads Open-Meteo current conditions; raises a flag above 2 mm rain or 40 km/h gusts.</li>
+              <li><b>Inventory</b> — compares each open request's need model against on-hand stock minus a 15% reserve.</li>
+              <li><b>Routing</b> — asks OSRM for a real road route from the nearest hub.</li>
+              <li><b>Equity</b> — ranks sites by people served per unit allocated.</li>
+              <li><b>Commander</b> — holds. Always.</li>
+            </ul>
+            <p class="tiny">Determinism is a feature: same inputs, same plan, every time. Before any operational use this would need verified closures, field confirmation and a real dispatch integration.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head compact"><div><div class="kicker">DECISION RATIONALE</div><h2>Why the plan looks like this</h2></div></div>
+      <div class="panel-body prose" id="rationale"><p>Run an exercise to generate the rationale. The short version: protect life first, cap allocation to what exists, then rank by people served per unit.</p></div>
+    </section>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+<script type="module" src="/assets/pages/agents.js"></script>
+</body>
+</html>

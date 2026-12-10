@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Live map — Relay</title>
+<meta name="description" content="Live situational map for the Krishna basin: OpenStreetMap tiles, GDACS disaster alerts, USGS earthquakes, Open-Meteo river discharge and real OSRM road routing.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="map">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Live map</div>
+      <h1>Situational map</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <button class="btn" type="button" data-open-permissions>⌖ My location</button>
+      <button class="btn" type="button" id="refresh">↻ Refresh</button>
+      <a class="btn primary" href="/requests">Dispatch queue →</a>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="kicker">LIVE FEEDS <span class="chip live">Real public data</span> <span class="chip sim">Scenario overlay</span></div>
+          <h2>Krishna basin · 16.51 N, 80.65 E</h2>
+        </div>
+        <div class="filters" style="margin-left:auto">
+          <div class="seg" role="group" aria-label="Base map">
+            <button type="button" data-style="street" aria-pressed="true">Street</button>
+            <button type="button" data-style="terrain" aria-pressed="false">Terrain</button>
+          </div>
+          <div class="seg" role="group" aria-label="Overlays">
+            <button type="button" data-layer="quakes" aria-pressed="true">Quakes</button>
+            <button type="button" data-layer="alerts" aria-pressed="true">GDACS</button>
+            <button type="button" data-layer="requests" aria-pressed="true">Requests</button>
+            <button type="button" data-layer="trucks" aria-pressed="false">Fleet</button>
+          </div>
+        </div>
+      </div>
+      <div class="map-shell map-tall">
+        <div id="mapHost"></div>
+        <div class="map-overlay map-legend">
+          <span><i style="background:#2c7a58"></i> Staging hub</span>
+          <span><i class="route"></i> OSRM route estimate</span>
+          <span><i class="zone"></i> Scenario impact zone</span>
+          <span><i style="background:#d9a54a"></i> USGS earthquake</span>
+          <span><i style="background:#bf5347"></i> GDACS Orange / Red</span>
+        </div>
+        <div class="map-overlay map-credit" id="mapCredit">OpenStreetMap · OSRM · USGS · GDACS</div>
+      </div>
+      <div class="map-strip">
+        <span><i class="live-dot" id="routeDot"></i> <b id="routeSummary">No route plotted</b></span>
+        <span class="sep"></span>
+        <span class="sub" id="routeMeta">Choose an origin and destination to request a real OSRM road route.</span>
+      </div>
+    </section>
+
+    <div class="grid g-3">
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">ROAD ROUTING · LIVE OSRM</div><h2>Plot a route</h2></div></div>
+        <div class="panel-body" style="display:grid;gap:12px">
+          <div class="field">
+            <label for="fromSel">Origin</label>
+            <select id="fromSel"></select>
+          </div>
+          <div class="field">
+            <label for="toSel">Destination</label>
+            <select id="toSel"></select>
+          </div>
+          <button class="btn primary wide" type="button" id="plotBtn">Plot route ↗</button>
+          <p class="tiny">Routes come from the public OSRM demo server. It is rate-limited, closure-unaware and not a safety router — verify access in the field.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">CONDITIONS · OPEN-METEO</div><h2>Weather &amp; river</h2></div><span class="chip live" id="condProv">Live</span></div>
+        <div class="panel-body" style="display:grid;gap:14px">
+          <div class="wx-grid" id="wxGrid"></div>
+          <div>
+            <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:4px">
+              <b style="font-size:13px">Krishna river discharge</b>
+              <span style="margin-left:auto" id="riverPill"></span>
+            </div>
+            <div id="riverChart"></div>
+            <div class="tiny" id="riverNote">Loading 5-day discharge forecast…</div>
+          </div>
+          <div>
+            <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:4px">
+              <b style="font-size:13px">Field air quality</b>
+              <span style="margin-left:auto" id="airPill"></span>
+            </div>
+            <div class="tiny" id="airNote">Loading PM2.5 from Open-Meteo…</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">PROVENANCE</div><h2>Source status</h2></div></div>
+        <div class="panel-body flush">
+          <div class="feed" id="sourceList"></div>
+          <div class="panel-body" style="border-top:1px solid var(--line-soft)">
+            <div class="note"><span>ⓘ</span><div><b>What is not live:</b> the flood incident, request sites, inventory, fleet positions and delivery status. They are deterministic scenario objects, generated from a fixed seed.</div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head compact"><div><div class="kicker">LIVE ALERT FEED · GDACS</div><h2>Regional and global disaster alerts</h2></div><span class="chip live" id="alertProv">Live</span></div>
+      <div class="table-wrap"><table><thead><tr><th>Event</th><th>Type</th><th>Alert</th><th>Country</th><th>Window</th><th></th></tr></thead><tbody id="alertBody"></tbody></table></div>
+    </section>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script type="module" src="/assets/pages/map-page.js"></script>
+</body>
+</html>

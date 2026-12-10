@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Supplies — Relay</title>
+<meta name="description" content="Scenario inventory across three staging hubs with par levels, burn-rate cover and replenishment flags for the Krishna basin response.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="supplies">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Supplies</div>
+      <h1>Inventory &amp; replenishment</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <button class="btn" type="button" id="resetStock">↺ Reset demo stock</button>
+      <a class="btn primary" href="/requests">Dispatch queue →</a>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <div class="note"><span>ⓘ</span><div><b>Simulated inventory.</b> Opening stock is a fixed exercise baseline. Receipts and issues you record here are written to browser storage and to the audit trail — nothing is connected to a warehouse system.</div></div>
+
+    <section class="stats" id="stockStats"></section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="kicker">STOCK LINES <span class="chip sim">Simulated</span></div>
+          <h2>On hand across 3 hubs</h2>
+        </div>
+        <div class="filters" style="margin-left:auto">
+          <div class="seg" role="group" aria-label="Filter">
+            <button type="button" data-view="all" aria-pressed="true">All lines</button>
+            <button type="button" data-view="low" aria-pressed="false">Below par</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Item</th><th>Hub</th><th>On hand</th><th>Par level</th><th style="min-width:150px">Cover</th><th>Days left</th><th></th></tr></thead>
+          <tbody id="stockBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="grid g-2">
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">BURN RATE</div><h2>Projected consumption</h2></div></div>
+        <div class="panel-body" style="display:grid;gap:13px" id="burnBody"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">REPLENISHMENT</div><h2>What to request next</h2></div></div>
+        <div class="panel-body" style="display:grid;gap:11px" id="reorderBody"></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-head compact"><div><div class="kicker">AUDIT</div><h2>Stock movements this session</h2></div></div>
+      <div class="feed" data-feed data-limit-note="stock"></div>
+    </section>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+<script type="module" src="/assets/pages/supplies.js"></script>
+</body>
+</html>

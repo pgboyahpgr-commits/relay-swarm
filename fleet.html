@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Fleet — Relay</title>
+<meta name="description" content="Scenario fleet board for the Krishna basin response: 22 vehicles, readiness, payload, fuel and assignment to relief requests. Clearly marked as simulated.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="fleet">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Fleet</div>
+      <h1>Fleet readiness</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <button class="btn" type="button" data-open-permissions>◉ Permissions</button>
+      <a class="btn primary" href="/requests">Dispatch queue →</a>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <div class="note"><span>ⓘ</span><div><b>Simulated fleet.</b> These 22 vehicles, drivers, fuel levels and positions are generated from a fixed seed for the exercise. No GPS, telematics or driver app is connected. Assignment changes only update this browser session.</div></div>
+
+    <section class="stats" id="fleetStats"></section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="kicker">VEHICLE BOARD <span class="chip sim">Simulated</span></div>
+          <h2>All vehicles</h2>
+        </div>
+        <div class="filters" style="margin-left:auto">
+          <div class="seg" role="group" aria-label="Filter by status">
+            <button type="button" data-status="all" aria-pressed="true">All</button>
+            <button type="button" data-status="ready" aria-pressed="false">Ready</button>
+            <button type="button" data-status="enroute" aria-pressed="false">En route</button>
+            <button type="button" data-status="maintenance" aria-pressed="false">Service</button>
+            <button type="button" data-status="offline" aria-pressed="false">Offline</button>
+          </div>
+          <div class="field" style="min-width:180px">
+            <label for="q" class="sr-only">Search fleet</label>
+            <input id="q" type="search" placeholder="Search id, driver, hub…">
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Vehicle</th><th>Driver</th><th>Staging hub</th><th>Status</th><th>Payload</th><th>Fuel</th><th>Last check-in</th><th></th></tr></thead>
+          <tbody id="fleetBody"></tbody>
+        </table>
+      </div>
+      <div class="panel-body" style="border-top:1px solid var(--line-soft);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <span class="tiny" id="fleetCount"></span>
+        <span class="tiny" style="margin-left:auto">Assignment writes an audit entry and is visible on the <a href="/reports">sitrep</a>.</span>
+      </div>
+    </section>
+
+    <div class="grid g-2">
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">ASSIGNMENTS</div><h2>Vehicles committed</h2></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Assigned to</th><th>Since</th><th></th></tr></thead><tbody id="assignBody"></tbody></table></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head compact"><div><div class="kicker">READINESS BREAKDOWN</div><h2>Why vehicles are unavailable</h2></div></div>
+        <div class="panel-body" style="display:grid;gap:12px" id="readinessBody"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+<script type="module" src="/assets/pages/fleet.js"></script>
+</body>
+</html>

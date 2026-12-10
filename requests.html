@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a120f">
+<title>Relief requests — Relay</title>
+<meta name="description" content="Relief request queue with a deterministic allocation engine, real OSRM road routing and an explicit human commander approval gate before any dispatch is recorded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a120f'/%3E%3Ctext x='32' y='45' font-family='system-ui,sans-serif' font-size='34' font-weight='700' fill='%2346a97c' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body data-page="requests">
+<a class="skip" href="#view">Skip to content</a>
+<aside class="rail" data-rail></aside>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <div class="crumbs">Relay <i>/</i> Operations <i>/</i> Relief requests</div>
+      <h1>Dispatch queue</h1>
+    </div>
+    <div class="top-actions">
+      <span class="clock" data-clock></span>
+      <button class="btn" type="button" data-open-permissions>◉ Permissions</button>
+      <a class="btn" href="/agents">Run exercise →</a>
+    </div>
+  </header>
+
+  <main class="view" id="view">
+    <div class="note info"><span>ⓘ</span><div><b>Two engines, two labels.</b> The <b>allocation</b> comes from a deterministic Go function — explainable, repeatable, no model. The <b>route</b> comes from live OSRM. Approval only deducts exercise stock and writes an audit line: no vehicle moves.</div></div>
+
+    <section class="stats" id="reqStats"></section>
+
+    <div class="grid g-2-1">
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="kicker">QUEUE <span class="chip sim">Scenario requests</span></div>
+            <h2>Requests awaiting dispatch</h2>
+          </div>
+          <div class="filters" style="margin-left:auto">
+            <div class="seg" role="group" aria-label="Sort">
+              <button type="button" data-sort="priority" aria-pressed="true">Priority</button>
+              <button type="button" data-sort="people" aria-pressed="false">People</button>
+              <button type="button" data-sort="status" aria-pressed="false">Status</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Destination</th><th>Need</th><th>People</th><th>Priority</th><th>Stock check</th><th>Status</th><th></th></tr></thead>
+            <tbody id="reqBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel" id="detailPanel">
+        <div class="panel-head compact">
+          <div>
+            <div class="kicker">PLAN</div>
+            <h2 id="detailTitle">Select a request</h2>
+          </div>
+          <span class="chip plain" id="detailChip" style="margin-left:auto">No plan</span>
+        </div>
+        <div class="panel-body" id="detailBody">
+          <p class="sub">Choose a request from the queue to build a dispatch plan. Nothing is sent anywhere until you approve it.</p>
+        </div>
+        <div class="panel-body" style="border-top:1px solid var(--line-soft);display:grid;gap:9px">
+          <button class="btn primary wide" type="button" id="planBtn" disabled>Build dispatch plan</button>
+          <button class="btn wide" type="button" id="approveBtn" disabled>Approve &amp; dispatch</button>
+          <p class="tiny" id="planFoot">The approval gate is deliberate: a human commander authorises every dispatch.</p>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer" data-footer></footer>
+</div>
+<script type="module" src="/assets/pages/requests.js"></script>
+</body>
+</html>
